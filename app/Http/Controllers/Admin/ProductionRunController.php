@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\JobTicket;
-use App\Models\Invoice;
 use App\Models\ProductionRun;
 use App\Models\ProductionRunProcess;
 use App\Models\ProductionQcLog;
@@ -634,25 +633,6 @@ class ProductionRunController extends Controller
                 ? 'Sample berhasil ditandai delivered.'
                 : 'Produk berhasil ditandai delivered.'
         );
-    }
-
-    private function generateProductionInvoiceIfNotExists(JobTicket $jobTicket): void
-    {
-        app(\App\Services\InvoiceService::class)->ensureProductionInvoice($jobTicket);
-    }
-
-    private function generateInvoiceNumber(string $prefix): string
-    {
-        $numberPrefix = $prefix . '/' . date('Y/m');
-        $last = Invoice::query()->where('no_invoice', 'like', $numberPrefix . '/%')->latest('id')->first();
-        $nextNumber = 1;
-        
-        if ($last) {
-            $parts = explode('/', $last->no_invoice);
-            $nextNumber = ((int) end($parts)) + 1;
-        }
-        
-        return $numberPrefix . '/' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
     }
 
     public function requestSampleRevision(Request $request, string $runId)
