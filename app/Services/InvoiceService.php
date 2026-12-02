@@ -2,34 +2,141 @@
 
 namespace App\Services;
 
-use App\Notifications\SystemNotification;
-use Illuminate\Support\Facades\Notification;
 use App\Models\Invoice;
 use App\Models\JobTicket;
 use App\Models\User;
+use App\Notifications\SystemNotification;
+use DateTimeInterface;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use InvalidArgumentException;
+use RuntimeException;
 
 class InvoiceService
 {
-    public function generate(string $prefix = 'INV'): string
+    public const TYPE_SAMPLE = 'SAMPLE';
+
+    public const TYPE_PROD = 'PROD';
+
+    public function generate(string $type, ?DateTimeInterface $date = null): string
     {
-        $date = now()->format('Ymd');
+        [$prefix, $nextNumber] = $this->resolveNextSequence($type, $date);
 
-        $latestInvoice = Invoice::query()
-            ->whereDate('created_at', today())
-            ->where('no_invoice', 'like', "{$prefix}-{$date}-%")
-            ->latest('id')
-            ->first();
+        return $this->formatNumber($prefix, $nextNumber);
+    }
 
-        $nextNumber = 1;
-
-        if ($latestInvoice) {
-            $lastNumber = (int) substr($latestInvoice->no_invoice, strrpos($latestInvoice->no_invoice, '-') + 1);
-            $nextNumber = $lastNumber + 1;
+    public function createWithGeneratedNumber(
+        string $type,
+        callable $creator,
+        ?DateTimeInterface $date = null,
+        int $maxAttempts = 20
+    ): mixed {
+        if ($maxAttempts < 1) {
+            throw new InvalidArgumentException("Jumlah percobaan maksimal harus >= 1, diterima: {$maxAttempts}.");
         }
 
-        return "{$prefix}-{$date}-" . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+        [$prefix, $nextNumber] = $this->resolveNextSequence($type, $date);
+
+        for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
+            $invoiceNumber = $this->formatNumber($prefix, $nextNumber + $attempt);
+
+            try {
+                return DB::transaction(static fn () => $creator($invoiceNumber));
+            } catch (QueryException $e) {
+                if ($this->isDuplicateInvoiceNumberException($e) && $attempt < $maxAttempts - 1) {
+                    continue;
+                }
+
+                throw $e;
+            }
+        }
+
+        throw new RuntimeException('Gagal menghasilkan nomor invoice unik setelah batas percobaan.');
+    }
+
+    /**
+     * @return array{0: string, 1: int}
+     */
+    private function resolveNextSequence(string $type, ?DateTimeInterface $date = null): array
+    {
+        $normalizedType = $this->normalizeType($type);
+        $targetDate = $date !== null
+            ? Carbon::instance($date)->copy()->timezone(config('app.timezone'))
+            : now();
+        $yearMonth = $targetDate->format('Y/m');
+        $prefix = "INV/{$normalizedType}/{$yearMonth}/";
+
+        $existingNumbers = Invoice::query()
+            ->where('no_invoice', 'like', $prefix.'%')
+            ->pluck('no_invoice');
+
+        $maxNumber = 0;
+        $prefixLength = strlen($prefix);
+
+        foreach ($existingNumbers as $invoiceNumber) {
+            if (! is_string($invoiceNumber) || strncasecmp($invoiceNumber, $prefix, $prefixLength) !== 0) {
+                continue;
+            }
+
+            $suffix = substr($invoiceNumber, $prefixLength);
+
+            if ($suffix !== '' && ctype_digit($suffix)) {
+                $maxNumber = max($maxNumber, (int) $suffix);
+            }
+        }
+
+        return [$prefix, $maxNumber + 1];
+    }
+
+    private function formatNumber(string $prefix, int $sequence): string
+    {
+        return $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
+    }
+
+    private function isDuplicateInvoiceNumberException(QueryException $e): bool
+    {
+        $errorInfo = $e->errorInfo ?? [];
+        $sqlState = (string) ($errorInfo[0] ?? $e->getCode());
+        $driverCode = isset($errorInfo[1]) ? (int) $errorInfo[1] : null;
+        $rawMessage = is_string($errorInfo[2] ?? null) && $errorInfo[2] !== ''
+            ? $errorInfo[2]
+            : $e->getMessage();
+        $message = strtolower($rawMessage);
+
+        if (
+            str_contains($message, 'not null')
+            || str_contains($message, 'cannot be null')
+            || str_contains($message, 'foreign key')
+            || str_contains($message, 'check constraint')
+        ) {
+            return false;
+        }
+
+        if (! str_contains($message, 'no_invoice')) {
+            return false;
+        }
+
+        if ($sqlState === '23505') {
+            return true;
+        }
+
+        $hasDuplicateKeyword = str_contains($message, 'duplicate') || str_contains($message, 'unique');
+
+        return $sqlState === '23000' && ($driverCode === 1062 || $hasDuplicateKeyword);
+    }
+
+    private function normalizeType(string $type): string
+    {
+        $normalized = strtoupper(trim($type));
+
+        return match ($normalized) {
+            'SAMPLE', 'INV-SAMPLE', 'INV/SAMPLE' => self::TYPE_SAMPLE,
+            'PROD', 'PRODUCTION', 'PRODUKSI', 'DP_PRODUKSI', 'INV-PROD', 'INV/PROD' => self::TYPE_PROD,
+            default => throw new InvalidArgumentException("Tipe invoice tidak valid: '{$type}'."),
+        };
     }
 
     public function recalculateStatus(Invoice $invoice): Invoice
@@ -144,15 +251,18 @@ class InvoiceService
             // dd($invoiceItems);
 
             // 2. Create the invoice
-            $invoice = $jobTicket->invoices()->create([
-                'no_invoice' => $this->generate('INV-PROD'),
-                'kategori_invoice' => 'produksi',
-                'total_tagihan' => $grandTotal,
-                'dp_percentage' => $dpPercentage,
-                'delivery_cost' => $deliveryCost,
-                'status_tagihan' => 'unpaid',
-                'tgl_jatuh_tempo' => now()->addDays(7)->toDateString(),
-            ]);
+            $invoice = $this->createWithGeneratedNumber(
+                self::TYPE_PROD,
+                fn (string $noInvoice) => $jobTicket->invoices()->create([
+                    'no_invoice' => $noInvoice,
+                    'kategori_invoice' => 'produksi',
+                    'total_tagihan' => $grandTotal,
+                    'dp_percentage' => $dpPercentage,
+                    'delivery_cost' => $deliveryCost,
+                    'status_tagihan' => 'unpaid',
+                    'tgl_jatuh_tempo' => now()->addDays(7)->toDateString(),
+                ])
+            );
 
             // 3. Create invoice items (Snapshot harga saat invoice dibuat)
             foreach ($invoiceItems as $item) {
@@ -181,7 +291,7 @@ class InvoiceService
             }
 
             return $invoice;
-        });
+        }, 3);
 
         $usersToNotify = User::permission('invoices.pay')->get();
         if ($usersToNotify->isNotEmpty()) {

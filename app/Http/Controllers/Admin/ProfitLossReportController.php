@@ -305,15 +305,38 @@ class ProfitLossReportController extends Controller
 
     private function getInvoiceCategory($invoice): string
     {
-        $category = $invoice->kategori_invoice ?? null;
+        $category = strtolower(trim((string) ($invoice->kategori_invoice ?? '')));
 
-        if (in_array($category, ['sample', 'production'])) {
-            return $category;
+        if ($category === 'sample') {
+            return 'sample';
         }
 
-        $text = strtolower(($invoice->title ?? '') . ' ' . ($invoice->no_invoice ?? ''));
+        if (in_array($category, ['production', 'produksi', 'dp_produksi'], true)) {
+            return 'production';
+        }
 
-        if (str_contains($text, 'sample')) {
+        $invoiceNo = strtolower(trim((string) ($invoice->no_invoice ?? '')));
+
+        if (
+            str_starts_with($invoiceNo, 'inv/sample/')
+            || str_starts_with($invoiceNo, 'sample/')
+            || str_starts_with($invoiceNo, 'inv-sample-')
+            || str_starts_with($invoiceNo, 'sample-')
+        ) {
+            return 'sample';
+        }
+
+        if (
+            str_starts_with($invoiceNo, 'inv/prod/')
+            || str_starts_with($invoiceNo, 'inv-prod-')
+            || str_starts_with($invoiceNo, 'prod-')
+        ) {
+            return 'production';
+        }
+
+        $title = strtolower((string) ($invoice->title ?? ''));
+
+        if (str_contains($title, 'sample')) {
             return 'sample';
         }
 

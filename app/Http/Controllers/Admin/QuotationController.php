@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Notifications\SystemNotification;
 use Illuminate\Support\Facades\Notification;
 use App\Http\Controllers\Controller;
-use App\Models\Invoice;
 use App\Models\JobTicket;
 use App\Models\Pesanan;
 use App\Models\Quotation;
@@ -833,14 +832,17 @@ class QuotationController extends Controller
         }
 
         // 2. Jika tidak ada invoice unpaid, buat invoice baru beserta items-nya
-        $invoice = $jobTicket->invoices()->create([
-            'no_invoice' => $this->generateInvoiceNumber('SAMPLE'),
-            'kategori_invoice' => 'sample',
-            'total_tagihan' => $itemSubtotal,
-            'delivery_cost' => 0,
-            'status_tagihan' => 'unpaid',
-            'tgl_jatuh_tempo' => now()->addDays(30)->toDateString(),
-        ]);
+        $invoice = $this->invoiceService->createWithGeneratedNumber(
+            InvoiceService::TYPE_SAMPLE,
+            fn (string $noInvoice) => $jobTicket->invoices()->create([
+                'no_invoice' => $noInvoice,
+                'kategori_invoice' => 'sample',
+                'total_tagihan' => $itemSubtotal,
+                'delivery_cost' => 0,
+                'status_tagihan' => 'unpaid',
+                'tgl_jatuh_tempo' => now()->addDays(30)->toDateString(),
+            ])
+        );
 
         foreach ($pesanansCalculated as $data) {
             if ($data['qty'] > 0) {
@@ -883,19 +885,6 @@ class QuotationController extends Controller
                 ]
             );
         }
-    }
-
-    private function generateInvoiceNumber(string $prefix): string
-    {
-        // Tetap sama
-        $numberPrefix = $prefix . '/' . date('Y/m');
-        $last = Invoice::query()->where('no_invoice', 'like', $numberPrefix . '/%')->latest('id')->first();
-        $nextNumber = 1;
-        if ($last) {
-            $parts = explode('/', $last->no_invoice);
-            $nextNumber = ((int) end($parts)) + 1;
-        }
-        return $numberPrefix . '/' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
     }
 
     public function reject(Request $request, string $quotationId)

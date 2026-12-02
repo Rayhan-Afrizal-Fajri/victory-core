@@ -308,7 +308,9 @@ class InvoiceController extends Controller
         }
 
         $createdInvoice = DB::transaction(function () use ($pesanan, $validated, $invoiceService) {
-            $prefix = $validated['kategori_invoice'] === 'sample' ? 'SAMPLE' : 'PROD';
+            $invoiceType = $validated['kategori_invoice'] === 'sample'
+                ? InvoiceService::TYPE_SAMPLE
+                : InvoiceService::TYPE_PROD;
 
             $dpPercentage = null;
             if ($validated['kategori_invoice'] === 'production') {
@@ -324,7 +326,6 @@ class InvoiceController extends Controller
             }
 
             $invoiceAttributes = [
-                'no_invoice' => $invoiceService->generate($prefix),
                 'kategori_invoice' => $validated['kategori_invoice'],
                 'title' => $validated['title']
                     ?: ($validated['kategori_invoice'] === 'sample'
@@ -341,7 +342,13 @@ class InvoiceController extends Controller
                 $invoiceAttributes['dp_percentage'] = $dpPercentage;
             }
 
-            $createdInvoice = $pesanan->invoices()->create($invoiceAttributes);
+            $createdInvoice = $invoiceService->createWithGeneratedNumber(
+                $invoiceType,
+                fn (string $noInvoice) => $pesanan->invoices()->create([
+                    ...$invoiceAttributes,
+                    'no_invoice' => $noInvoice,
+                ])
+            );
 
             // Otomatis surat jalan harus sudah digenerate jauh sebelum masuk ke proses delivery
             if ($pesanan->jobTicket) {
@@ -377,7 +384,7 @@ class InvoiceController extends Controller
             ]);
 
             return $createdInvoice;
-        });
+        }, 3);
 
         try {
             app(\App\Services\Accounting\AccountingSyncService::class)->syncInvoice($createdInvoice);
