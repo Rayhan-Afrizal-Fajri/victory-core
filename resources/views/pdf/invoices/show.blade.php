@@ -242,8 +242,8 @@
                         Headquarters : {!! nl2br(e($companyProfile?->address ?? 'Ruko Kopo Plaza F - 9, Kota Bandung, Jawa Barat 40233')) !!}<br>
                         Telp: {{ $companyProfile?->phone ?? '081212228900' }}<br>
                         Email: {{ $companyProfile?->email ?? 'marketing@victorylabs.id' }} <br>
-                        Rek: {{ $companyProfile?->bank_type ?? 'Rekening' }} <br>
-                        No Rek: {{ $companyProfile?->account_number ?? 'Rekening' }}
+                        {{-- Rek: {{ $companyProfile?->bank_type ?? 'Rekening' }} <br>
+                        No Rek: {{ $companyProfile?->account_number ?? 'Rekening' }} --}}
                 </div>
             </td>
 
