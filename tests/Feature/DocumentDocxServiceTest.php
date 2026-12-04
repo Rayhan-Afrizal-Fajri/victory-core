@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\JobTicket;
 use App\Models\Pesanan;
+use App\Models\PesananSizeBreakdown;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Models\SuratJalan;
@@ -224,6 +225,153 @@ class DocumentDocxServiceTest extends TestCase
             @unlink($quotationPath);
             @unlink($suratJalanPath);
         }
+    }
+
+    public function test_quotation_and_invoice_documents_render_order_entry_breakdown_without_bom(): void
+    {
+        $pesanan = Pesanan::create([
+            'job_ticket_id' => $this->jobTicket->id,
+            'produk' => 'T-Shirt Custom',
+            'requested_product_name' => 'T-Shirt Custom',
+            'q' => 45,
+            'qs' => 45,
+        ]);
+
+        PesananSizeBreakdown::create([
+            'pesanan_id' => $pesanan->id,
+            'color' => 'Hitam',
+            'fabric_spec' => 'Cotton Combed 24s',
+            'size_label' => 'L',
+            'qty' => 30,
+        ]);
+
+        PesananSizeBreakdown::create([
+            'pesanan_id' => $pesanan->id,
+            'color' => 'Navy',
+            'fabric_spec' => null,
+            'size_label' => 'All Size',
+            'qty' => 15,
+        ]);
+
+        $quotation = Quotation::create([
+            'job_ticket_id' => $this->jobTicket->id,
+            'customer_id' => $this->customer->id,
+            'company_profile_id' => $this->companyProfile->id,
+            'quotation_number' => 'QUO/2026/12/0099',
+            'status' => 'approved',
+            'subtotal' => 4500000,
+            'tax' => 0,
+            'delivery_cost' => 0,
+            'grand_total' => 4500000,
+            'created_by' => $this->user->id,
+        ]);
+
+        QuotationItem::create([
+            'quotation_id' => $quotation->id,
+            'pesanan_id' => $pesanan->id,
+            'item_name' => 'Art: T-Shirt Custom',
+            'fabric' => 'BOM Bahan Rahasia',
+            'print_method' => 'BOM Sablon Rahasia',
+            'quantity' => 45,
+            'price_per_pcs' => 100000,
+            'subtotal' => 4500000,
+        ]);
+
+        $quotation->load(['jobTicket.customer', 'jobTicket.companyProfile', 'customer', 'companyProfile', 'items.pesanan.sizeBreakdowns', 'quotationNotes']);
+
+        $invoice = Invoice::create([
+            'job_ticket_id' => $this->jobTicket->id,
+            'no_invoice' => 'INV/PROD/2026/12/0099',
+            'kategori_invoice' => 'produksi',
+            'total_tagihan' => 4500000,
+            'delivery_cost' => 0,
+            'status_tagihan' => 'unpaid',
+            'tgl_jatuh_tempo' => now()->addDays(14)->toDateString(),
+            'created_by' => $this->user->id,
+        ]);
+
+        InvoiceItem::create([
+            'invoice_id' => $invoice->id,
+            'pesanan_id' => $pesanan->id,
+            'item_name' => 'Art: T-Shirt Custom',
+            'quantity' => 45,
+            'price_per_pcs' => 100000,
+            'subtotal' => 4500000,
+        ]);
+
+        $invoice->load(['jobTicket.customer', 'jobTicket.companyProfile', 'jobTicket.quotations.companyProfile', 'jobTicket.latestSuratJalan', 'items.pesanan.sizeBreakdowns', 'payments']);
+
+        $service = app(DocumentDocxService::class);
+        $quotationDocx = $service->generateQuotationDocx($quotation);
+        $invoiceDocx = $service->generateInvoiceDocx($invoice);
+
+        try {
+            $quotationXml = $this->assertDocxArchiveIsWellFormed($quotationDocx);
+            $this->assertStringContainsString('Hitam - Cotton Combed 24s - L: 30pcs', $quotationXml);
+            $this->assertStringContainsString('Navy - All Size: 15pcs', $quotationXml);
+            $this->assertStringNotContainsString('BOM Bahan Rahasia', $quotationXml);
+            $this->assertStringNotContainsString('BOM Sablon Rahasia', $quotationXml);
+            $this->assertStringNotContainsString('Bahan:', $quotationXml);
+            $this->assertStringNotContainsString('Metode:', $quotationXml);
+
+            $invoiceXml = $this->assertDocxArchiveIsWellFormed($invoiceDocx);
+            $this->assertStringContainsString('Hitam - Cotton Combed 24s - L: 30pcs', $invoiceXml);
+            $this->assertStringContainsString('Navy - All Size: 15pcs', $invoiceXml);
+            $this->assertStringNotContainsString('()', $invoiceXml);
+        } finally {
+            @unlink($quotationDocx);
+            @unlink($invoiceDocx);
+        }
+
+        $quotationHtml = view('pdf.quotations.show', [
+            'quotation' => $quotation,
+            'jobTicket' => $this->jobTicket,
+            'customer' => $this->customer,
+            'companyProfile' => $this->companyProfile,
+            'customerName' => $this->customer->nama,
+            'customerCompany' => $this->customer->nama_perusahaan,
+            'customerPhone' => $this->customer->no_hp,
+            'customerAddress' => $this->customer->alamat_detail,
+            'owner' => null,
+        ])->render();
+
+        $this->assertStringContainsString('Hitam - Cotton Combed 24s - L: 30pcs', $quotationHtml);
+        $this->assertStringContainsString('Navy - All Size: 15pcs', $quotationHtml);
+        $this->assertStringNotContainsString('BOM Bahan Rahasia', $quotationHtml);
+        $this->assertStringNotContainsString('BOM Sablon Rahasia', $quotationHtml);
+        $this->assertStringNotContainsString('Bahan:', $quotationHtml);
+        $this->assertStringNotContainsString('Metode:', $quotationHtml);
+
+        $invoiceHtml = view('pdf.invoices.show', [
+            'invoice' => $invoice,
+            'company' => $this->companyProfile,
+            'companyProfile' => $this->companyProfile,
+            'isPkp' => false,
+            'taxPercentage' => 0,
+            'documentTax' => 0,
+            'documentSubtotal' => 4500000,
+            'fullSubtotal' => 4500000,
+            'items' => $invoice->items,
+            'customer' => $this->customer,
+            'payments' => $invoice->payments,
+            'documentTitle' => null,
+            'documentTotal' => 4500000,
+            'documentDeliveryCost' => 0,
+            'documentPaid' => 0,
+            'documentRemaining' => 4500000,
+            'documentStatus' => 'unpaid',
+            'documentTotalLabel' => 'Total Amount',
+            'owner' => null,
+            'quotationNumber' => $quotation->quotation_number,
+            'customerPoNumber' => null,
+            'suratJalanNumber' => null,
+            'invoiceNotes' => null,
+            'stamp' => null,
+        ])->render();
+
+        $this->assertStringContainsString('Hitam - Cotton Combed 24s - L: 30pcs', $invoiceHtml);
+        $this->assertStringContainsString('Navy - All Size: 15pcs', $invoiceHtml);
+        $this->assertStringNotContainsString('()', $invoiceHtml);
     }
 
     private function assertDocxArchiveIsWellFormed(string $filePath): string
