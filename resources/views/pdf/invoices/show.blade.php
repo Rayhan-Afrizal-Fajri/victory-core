@@ -111,10 +111,9 @@
             color: #111827;
         }
         .breakdown-tag {
-            display: inline-block;
+            display: block;
             color: #374151;
             font-size: 9px;
-            margin-right: 4px;
             margin-top: 2px;
         }
 
@@ -323,15 +322,18 @@
 
                     </td>
 
-                    <td>                        
-                        @if($item->pesanan && $item->pesanan->sizeBreakdowns && $item->pesanan->sizeBreakdowns->count() > 0)
-                            <div style="font-size: 9px;">
-                                @foreach($item->pesanan->sizeBreakdowns as $breakdown)
-                                    <span class="breakdown-tag">
-                                        {{ $breakdown->color ? $breakdown->color . ' - ' : '' }}<strong>{{ $breakdown->size_label }}</strong>: {{ $breakdown->qty }}pcs ({{ $breakdown->fabric_spec }})
-                                    </span>
+                    <td>
+                        @php
+                            $descLines = $item->pesanan ? $item->pesanan->documentDescriptionLines() : [];
+                        @endphp
+                        @if(count($descLines) > 0)
+                            <div>
+                                @foreach($descLines as $line)
+                                    <div class="breakdown-tag">{{ $line }}</div>
                                 @endforeach
                             </div>
+                        @else
+                            <span style="color: #6b7280;">-</span>
                         @endif
                     </td>
 

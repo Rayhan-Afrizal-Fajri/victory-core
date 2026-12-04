@@ -343,7 +343,7 @@ class OrderEntryController extends Controller
                 // Sync Size Breakdowns
                 if (!empty($orderData['size_breakdowns'])) {
                     foreach ($orderData['size_breakdowns'] as $row) {
-                        if(!empty($row['color']) || !empty($row['size_label'])) {
+                        if(!empty($row['color']) || !empty($row['size_label']) || !empty($row['fabric_spec'])) {
                             $pesanan->sizeBreakdowns()->create([
                                 'color' => $row['color'] ?? null,
                                 'size_label' => $row['size_label'] ?? null,
@@ -507,7 +507,7 @@ class OrderEntryController extends Controller
                 $pesanan->sizeBreakdowns()->delete();
                 if (!empty($orderData['size_breakdowns'])) {
                     foreach ($orderData['size_breakdowns'] as $row) {
-                        if(!empty($row['color']) || !empty($row['size_label'])) {
+                        if(!empty($row['color']) || !empty($row['size_label']) || !empty($row['fabric_spec'])) {
                             $pesanan->sizeBreakdowns()->create([
                                 'color' => $row['color'] ?? null,
                                 'size_label' => $row['size_label'] ?? null,

@@ -105,6 +105,24 @@ class Pesanan extends Model
         return $this->hasMany(PesananSizeBreakdown::class);
     }
 
+    /**
+     * Return Order Entry breakdown lines (warna, fabric, size, qty) for customer-facing documents.
+     *
+     * @return array<int, string>
+     */
+    public function documentDescriptionLines(): array
+    {
+        if (! $this->sizeBreakdowns || $this->sizeBreakdowns->isEmpty()) {
+            return [];
+        }
+
+        return $this->sizeBreakdowns
+            ->map(fn (PesananSizeBreakdown $breakdown) => $breakdown->toDocumentDescription())
+            ->filter(fn (string $line) => $line !== '')
+            ->values()
+            ->all();
+    }
+
     public function materialSpecs()
     {
         return $this->hasMany(PesananMaterialSpecs::class);

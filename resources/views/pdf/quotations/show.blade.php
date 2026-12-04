@@ -98,10 +98,9 @@
             color: #111827;
         }
         .breakdown-tag {
-            display: inline-block;
+            display: block;
             color: #374151;
             font-size: 9px;
-            margin-right: 4px;
             margin-top: 2px;
         }
 
@@ -238,6 +237,7 @@
             @foreach($quotation->items as $index => $item)
                 @php
                     $pesanan = $item->pesanan;
+                    $descLines = $pesanan ? $pesanan->documentDescriptionLines() : [];
                     $itemTotal = ($item->subtotal && (float) $item->subtotal > 0)
                         ? (float) $item->subtotal
                         : ((float) $item->quantity * (float) $item->price_per_pcs);
@@ -247,21 +247,14 @@
                         <div class="item-name">{{ $item->item_name }}</div>
                     </td>
                     <td>
-                        @if($item->fabric || $item->print_method)
-                            <div style="color: #4b5563;">
-                                @if($item->fabric) <span>Bahan: {{ $item->fabric }}</span><br> @endif
-                                @if($item->print_method) <span>Metode: {{ $item->print_method }}</span> @endif
-                            </div>
-                        @endif
-                        
-                        @if($pesanan && $pesanan->sizeBreakdowns && $pesanan->sizeBreakdowns->count() > 0)
-                            <div style="margin-top: 4px;">
-                                @foreach($pesanan->sizeBreakdowns as $breakdown)
-                                    <span class="breakdown-tag">
-                                        {{ $breakdown->color ? $breakdown->color . ' - ' : '' }}{{ $breakdown->size_label }}:{{ $breakdown->qty }}pcs
-                                    </span>
+                        @if(count($descLines) > 0)
+                            <div>
+                                @foreach($descLines as $line)
+                                    <div class="breakdown-tag">{{ $line }}</div>
                                 @endforeach
                             </div>
+                        @else
+                            <span style="color: #6b7280;">-</span>
                         @endif
                     </td>
                     <td class="text-center">{{ number_format($item->quantity, 0, ',', '.') }}</td>

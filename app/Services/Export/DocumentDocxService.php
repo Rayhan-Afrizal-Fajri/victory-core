@@ -4,6 +4,7 @@ namespace App\Services\Export;
 
 use App\Models\CompanyProfile;
 use App\Models\Invoice;
+use App\Models\Pesanan;
 use App\Models\Quotation;
 use App\Models\SuratJalan;
 use App\Models\User;
@@ -220,6 +221,24 @@ class DocumentDocxService
         );
     }
 
+    /**
+     * Render Order Entry breakdown lines (warna, fabric, size, qty) without exposing BOM.
+     */
+    private function renderOrderDescriptionCell(AbstractContainer $descCell, ?Pesanan $pesanan): void
+    {
+        $lines = $pesanan ? $pesanan->documentDescriptionLines() : [];
+
+        if (empty($lines)) {
+            $descCell->addText('-', ['size' => 8, 'color' => '475569'], ['spaceAfter' => 0]);
+
+            return;
+        }
+
+        foreach ($lines as $line) {
+            $descCell->addText($line, ['size' => 8, 'color' => '374151'], ['spaceAfter' => 15]);
+        }
+    }
+
     private function resolveOwner(): ?User
     {
         return User::whereHas('roles', fn ($q) => $q->where('name', 'Owner'))->first();
@@ -395,17 +414,7 @@ class DocumentDocxService
             }
 
             $descCell = $itemTable->addCell(Converter::cmToTwip(5.5));
-            if ($item->pesanan && $item->pesanan->sizeBreakdowns && $item->pesanan->sizeBreakdowns->count() > 0) {
-                foreach ($item->pesanan->sizeBreakdowns as $b) {
-                    $line = ($b->color ? $b->color . ' - ' : '') . $b->size_label . ': ' . $b->qty . 'pcs';
-                    if (! empty($b->fabric_spec)) {
-                        $line .= ' (' . $b->fabric_spec . ')';
-                    }
-                    $descCell->addText($line, ['size' => 8, 'color' => '374151'], ['spaceAfter' => 15]);
-                }
-            } else {
-                $descCell->addText('-', ['size' => 8, 'color' => '475569'], ['spaceAfter' => 0]);
-            }
+            $this->renderOrderDescriptionCell($descCell, $item->pesanan);
 
             $itemTable->addCell(Converter::cmToTwip(1.8))->addText(number_format((float) $item->quantity), ['size' => 9], ['alignment' => Jc::CENTER, 'spaceAfter' => 0]);
             $itemTable->addCell(Converter::cmToTwip(2.3))->addText('Rp ' . number_format((float) $item->price_per_pcs, 0, ',', '.'), ['size' => 9], ['alignment' => Jc::RIGHT, 'spaceAfter' => 0]);
@@ -646,25 +655,7 @@ class DocumentDocxService
             $itemTable->addCell(Converter::cmToTwip(4.2))->addText($item->item_name ?? '-', ['bold' => true, 'size' => 9], ['spaceAfter' => 0]);
 
             $descCell = $itemTable->addCell(Converter::cmToTwip(5.8));
-            $hasDesc = false;
-            if (! empty($item->fabric)) {
-                $descCell->addText('Bahan: ' . $item->fabric, ['size' => 8, 'color' => '4B5563'], ['spaceAfter' => 15]);
-                $hasDesc = true;
-            }
-            if (! empty($item->print_method)) {
-                $descCell->addText('Metode: ' . $item->print_method, ['size' => 8, 'color' => '4B5563'], ['spaceAfter' => 15]);
-                $hasDesc = true;
-            }
-            if ($item->pesanan && $item->pesanan->sizeBreakdowns && $item->pesanan->sizeBreakdowns->count() > 0) {
-                foreach ($item->pesanan->sizeBreakdowns as $b) {
-                    $line = ($b->color ? $b->color . ' - ' : '') . $b->size_label . ': ' . $b->qty . 'pcs';
-                    $descCell->addText($line, ['size' => 8, 'color' => '374151'], ['spaceAfter' => 15]);
-                    $hasDesc = true;
-                }
-            }
-            if (! $hasDesc) {
-                $descCell->addText('-', ['size' => 8, 'color' => '475569'], ['spaceAfter' => 0]);
-            }
+            $this->renderOrderDescriptionCell($descCell, $item->pesanan);
 
             $itemTable->addCell(Converter::cmToTwip(1.8))->addText(number_format((float) $item->quantity, 0, ',', '.'), ['size' => 9], ['alignment' => Jc::CENTER, 'spaceAfter' => 0]);
             $itemTable->addCell(Converter::cmToTwip(1.4))->addText('Pcs', ['size' => 9], ['alignment' => Jc::CENTER, 'spaceAfter' => 0]);

@@ -590,7 +590,7 @@ class InvoiceController extends Controller
             'jobTicket.quotations.companyProfile',
             'jobTicket.pesanans.sizeBreakdowns',
             'payments',
-            'items.pesanan',
+            'items.pesanan.sizeBreakdowns',
         ])->findOrFail($invoiceId);
 
         $documentType = $this->resolveValidatedDocumentType($request, $invoice);
