@@ -674,6 +674,17 @@ function InvoiceEditDialog({
             />
           </Field>
 
+          <Field label="Nomor PO Customer" error={invoiceForm.errors.customer_po_number}>
+            <Input
+              type="text"
+              placeholder="cth: PO-VICTORY-2026/001"
+              value={invoiceForm.data.customer_po_number || ''}
+              onChange={(e) =>
+                invoiceForm.setData('customer_po_number', e.target.value)
+              }
+            />
+          </Field>
+
           <div className="flex justify-end gap-2 border-t pt-4">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Batal

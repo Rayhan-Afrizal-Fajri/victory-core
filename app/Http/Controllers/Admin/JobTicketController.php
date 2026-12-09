@@ -303,6 +303,8 @@ class JobTicketController extends Controller
                 'amount' => (float) $inv->total_tagihan,
                 'status' => $inv->status_tagihan ?? 'unpaid',
                 'due_date' => $inv->tgl_jatuh_tempo,
+                'customer_po_number' => $inv->customer_po_number ?? $jobTicket->customer_po_number,
+                'notes' => $inv->notes,
                 'payments' => $inv->payments->toArray(),
             ])->toArray(),
 

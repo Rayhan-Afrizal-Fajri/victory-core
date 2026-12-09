@@ -66,6 +66,8 @@ const FinanceTab: React.FC<{ jobTicket: JobTicket }> = ({ jobTicket }) => {
     const editInvoiceForm = useForm({
         total_tagihan: 0,
         tgl_jatuh_tempo: '',
+        customer_po_number: '',
+        notes: '',
     });
 
     const rejectPaymentForm = useForm({
@@ -131,6 +133,8 @@ const FinanceTab: React.FC<{ jobTicket: JobTicket }> = ({ jobTicket }) => {
             tgl_jatuh_tempo: invoice.tgl_jatuh_tempo
                 ? new Date(invoice.tgl_jatuh_tempo).toISOString().slice(0, 10)
                 : '',
+            customer_po_number: invoice.customer_po_number || '',
+            notes: invoice.notes || '',
         });
 
         setEditInvoiceOpen(true);

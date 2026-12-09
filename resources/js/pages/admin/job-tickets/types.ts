@@ -115,8 +115,10 @@ export interface Invoice {
   dp_percentage?: number | null;
   status_tagihan?: InvoiceStatus;
   tgl_jatuh_tempo?: string;
+  customer_po_number?: string | null;
+  notes?: string | null;
   payments?: Payment[];
-  
+
   // legacy (jika masih dipanggil di frontend)
   title?: string;
   amount?: number;
