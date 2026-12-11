@@ -1,6 +1,7 @@
 import { router } from "@inertiajs/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useConfirm } from '@/components/confirm-dialog';
 
 type UseCrudOptions<T> = {
     deleteUrl?: (id: number) => string;
@@ -13,6 +14,7 @@ export function useCrud<T extends { id: number; name?: string }>({
     entityName = 'Data',
     onDeleteSuccess,
 }: UseCrudOptions<T> = {}) {
+    const confirm = useConfirm();
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     
@@ -49,14 +51,16 @@ export function useCrud<T extends { id: number; name?: string }>({
     };
 
     //delete
-    const handleDelete = (item: T) => {
+    const handleDelete = async (item: T) => {
         if (!deleteUrl) {
 return;
 }
 
-        const confirmed = confirm(
-            `Apakah yakin ingin menghapus ${entityName} "${item.name ?? item.id}"?`
-        );
+        const confirmed = await confirm({
+            title: `Hapus ${entityName}`,
+            description: `Apakah yakin ingin menghapus ${entityName} "${item.name ?? item.id}"?`,
+            variant: 'destructive',
+        });
 
         if (!confirmed) {
 return;

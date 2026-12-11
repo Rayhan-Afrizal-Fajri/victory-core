@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/react';
 import { CreditCard, ReceiptText } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import type { JobTicket, Payment } from '../../types';
 import SectionCard from '../SectionCard';
 
@@ -28,6 +29,7 @@ import {
 import { useCan } from '@/hooks/use-can';
 
 const FinanceTab: React.FC<{ jobTicket: JobTicket }> = ({ jobTicket }) => {
+const confirm = useConfirm();
     const can = useCan();
 
     // PERBAIKAN: Mengambil workflow status representatif (dari order pertama)
@@ -250,8 +252,8 @@ const FinanceTab: React.FC<{ jobTicket: JobTicket }> = ({ jobTicket }) => {
         });
     };
 
-    const deletePayment = (payment: any) => {
-        if (!confirm('Apakah Anda yakin ingin menghapus data pembayaran ini?')) {
+    const deletePayment = async (payment: any) => {
+        if (!(await confirm({ title: 'Hapus Pembayaran', description: 'Apakah Anda yakin ingin menghapus data pembayaran ini?', variant: 'destructive' }))) {
             return;
         }
 

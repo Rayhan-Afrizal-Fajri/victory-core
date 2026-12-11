@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import type { ReactNode} from 'react';
 import { useMemo, useState } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable  } from '@/components/data-table';
 import type {DataTableColumn} from '@/components/data-table';
 import InputError from '@/components/input-error';
@@ -90,6 +91,7 @@ export default function Index({
   suppliers = [],
 }: PageProps) {
   const [createOpen, setCreateOpen] = useState(false);
+  const confirm = useConfirm();
   const [editingPurchasing, setEditingPurchasing] = useState<PurchaseRow | null>(null);
   const [editingPo, setEditingPo] = useState<PurchaseRow | null>(null);
   const [receivingOpen, setReceivingOpen] = useState(false);
@@ -240,16 +242,16 @@ export default function Index({
     );
   };
 
-  const deletePurchasing = (purchase: PurchaseRow) => {
-    if (!confirm('Hapus purchasing item ini?')) return;
+  const deletePurchasing = async (purchase: PurchaseRow) => {
+    if (!(await confirm({ title: 'Hapus Purchasing Item', description: 'Hapus purchasing item ini?', variant: 'destructive' }))) return;
 
     router.delete(`/purchasings/${purchase.id}`, {
       preserveScroll: true,
     });
   };
 
-  const deleteReceiving = (receiving: MaterialReceiving) => {
-    if (!confirm('Hapus receiving ini?')) return;
+  const deleteReceiving = async (receiving: MaterialReceiving) => {
+    if (!(await confirm({ title: 'Hapus Receiving', description: 'Hapus receiving ini?', variant: 'destructive' }))) return;
 
     router.delete(`/material-receivings/${receiving.id}`, {
       preserveScroll: true,

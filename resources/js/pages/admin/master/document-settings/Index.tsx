@@ -2,6 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -166,6 +167,7 @@ function SettingsForm({
   canEdit: boolean;
 }) {
   const errors = usePage().props.errors as Record<string, string> | undefined;
+  const confirm = useConfirm();
   const [name, setName] = useState(initial?.signer_name ?? '');
   const [title, setTitle] = useState(initial?.signer_title ?? '');
   const [signature, setSignature] = useState<File | null>(null);
@@ -199,12 +201,18 @@ function SettingsForm({
     }
   };
 
-  const remove = (kind: 'signature' | 'stamp') => {
+  const remove = async (kind: 'signature' | 'stamp') => {
     const label = kind === 'signature' ? 'TTD' : 'cap';
     const msg = isCompany
       ? `Kembalikan ${label} ke pengaturan global?`
       : `Hapus ${label}? Perubahan berlaku setelah klik Simpan.`;
-    if (!confirm(msg)) return;
+    const ok = await confirm({
+      title: isCompany ? `Kembalikan ${label}` : `Hapus ${label}`,
+      description: msg,
+      confirmText: isCompany ? 'Ya, kembalikan' : 'Hapus',
+      variant: isCompany ? 'default' : 'destructive',
+    });
+    if (!ok) return;
     if (kind === 'signature') {
       setSignature(null);
       setRemoveSignature(true);

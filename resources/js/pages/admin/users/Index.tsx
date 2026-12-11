@@ -3,6 +3,7 @@ import { Plus, Search, Shield, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import AppLayout from '@/layouts/app-layout';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -28,6 +29,7 @@ interface Props {
 
 export default function Index({ users, roles, permissions }: Props) {
     const can = useCan();
+    const confirm = useConfirm();
     const [activeTab, setActiveTab] = useState('users');
 
     // State untuk Modal User
@@ -58,8 +60,8 @@ export default function Index({ users, roles, permissions }: Props) {
         setIsPasswordModalOpen(true);
     };
 
-    const handleDeleteUser = (user: UserData) => {
-        if (confirm(`Yakin ingin menghapus user ${user.name}?`)) {
+    const handleDeleteUser = async (user: UserData) => {
+        if (await confirm({ title: 'Hapus User', description: `Yakin ingin menghapus user ${user.name}?`, variant: 'destructive' })) {
             router.delete(`/users/${user.id}`, {
                 onSuccess: () => toast.success('User berhasil dihapus'),
                 onError: (errs) => toast.error(Object.values(errs).join('\n') || 'Gagal menghapus user'),
@@ -78,8 +80,8 @@ export default function Index({ users, roles, permissions }: Props) {
         setIsRoleModalOpen(true); 
     };
     
-    const handleDeleteRole = (role: RoleData) => {
-        if (confirm(`Yakin ingin menghapus role ${role.name}?`)) {
+    const handleDeleteRole = async (role: RoleData) => {
+        if (await confirm({ title: 'Hapus Role', description: `Yakin ingin menghapus role ${role.name}?`, variant: 'destructive' })) {
             router.delete(`/roles/${role.id}`, {
                 onSuccess: () => toast.success('Role berhasil dihapus'),
                 onError: (errs) => toast.error(Object.values(errs).join('\n') || 'Gagal menghapus role'),

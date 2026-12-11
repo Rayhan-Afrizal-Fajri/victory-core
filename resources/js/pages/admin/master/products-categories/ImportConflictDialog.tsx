@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import {
   Dialog,
   DialogContent,
@@ -124,6 +125,7 @@ export default function ImportConflictDialog({
   selectedConflictId,
 }: ImportConflictDialogProps) {
   const [expandedId, setExpandedId] = useState<number | null>(selectedConflictId || null);
+  const confirm = useConfirm();
   const [separateNames, setSeparateNames] = useState<Record<number, string>>({});
   const [activeTabs, setActiveTabs] = useState<Record<number, string>>({});
   const [isProcessing, setIsProcessing] = useState(false);
@@ -194,9 +196,9 @@ export default function ImportConflictDialog({
     );
   };
 
-  const handleBulkAction = (action: 'keep_all' | 'separate_all') => {
+  const handleBulkAction = async (action: 'keep_all' | 'separate_all') => {
     const actionLabel = action === 'keep_all' ? 'tetap diperbarui' : 'dipisahkan menjadi produk baru';
-    if (!confirm(`Apakah Anda yakin ingin mengatur semua ${conflicts.length} produk untuk ${actionLabel}?`)) {
+    if (!(await confirm({ title: 'Konfirmasi Aksi Massal', description: `Apakah Anda yakin ingin mengatur semua ${conflicts.length} produk untuk ${actionLabel}?` }))) {
       return;
     }
 

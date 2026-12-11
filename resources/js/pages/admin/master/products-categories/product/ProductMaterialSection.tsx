@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ interface Props {
 
 export default function ProductMaterialSection({ productId, materials, availableMaterials, materialOptions, type, title, suppliers, units }: Props) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const confirm = useConfirm();
   const [isCustomUnit, setIsCustomUnit] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<any | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string>('');
@@ -170,8 +172,8 @@ export default function ProductMaterialSection({ productId, materials, available
     setIsDialogOpen(true);
   };
 
-  const handleDelete = (material: any) => {
-    if (!confirm('Hapus material ini?')) return;
+  const handleDelete = async (material: any) => {
+    if (!(await confirm({ title: 'Hapus Material', description: 'Hapus material ini?', variant: 'destructive' }))) return;
     form.delete(productMaterials.destroy(material.id).url, {
       onSuccess: () => toast.success('Material berhasil dihapus'),
     });

@@ -1,5 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
 import { useMemo, FormEvent } from 'react';
+import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,6 +17,7 @@ import AppLayout from '@/layouts/app-layout';
 
 export default function Index({ nextJobTicket, customers, companyProfiles, products, editingJobTicket, customer, defaultSizeBreakdowns }: Props) {
   const isEditing = Boolean(editingJobTicket);
+  const confirm = useConfirm();
 
   const form = useForm({
     no_job_ticket: editingJobTicket?.no_job_ticket ?? nextJobTicket ?? 'VL-2026-001',
@@ -60,13 +62,13 @@ export default function Index({ nextJobTicket, customers, companyProfiles, produ
     form.setData('orders', newOrders.length ? newOrders : [{ ...emptyOrderRow }]);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     // Logika Validasi (cek nama unik, cek jumlah size) tetap ada di sini
     // ...
 
     const hasExistingOrderSync = form.data.orders.some((order) => order.id && order.sync_article);
-    if (hasExistingOrderSync && !window.confirm('Sinkronisasi akan mengganti BOM yang sudah ada untuk pesanan yang dipilih. Lanjutkan?')) {
+    if (hasExistingOrderSync && !(await confirm({ title: 'Konfirmasi Sinkronisasi BOM', description: 'Sinkronisasi akan mengganti BOM yang sudah ada untuk pesanan yang dipilih. Lanjutkan?' }))) {
       return;
     }
 

@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import type { DataTableColumn } from '@/components/data-table';
 import InputError from '@/components/input-error';
@@ -23,6 +24,7 @@ type Props = {
 
 export default function Index({ works, suppliers, units }: Props) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const confirm = useConfirm();
   const [editingWork, setEditingWork] = useState<ManufacturingWork | null>(null);
   const [isCustomUnit, setIsCustomUnit] = useState(false);
 
@@ -103,8 +105,8 @@ export default function Index({ works, suppliers, units }: Props) {
     });
   };
 
-  const handleDeleteWork = (work: ManufacturingWork) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus work "${work.name}"?`)) {
+  const handleDeleteWork = async (work: ManufacturingWork) => {
+    if (!(await confirm({ title: 'Hapus Manufacturing Work', description: `Apakah Anda yakin ingin menghapus work "${work.name}"?`, variant: 'destructive' }))) {
       return;
     }
 

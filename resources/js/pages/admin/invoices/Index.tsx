@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import type { ReactNode} from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable  } from '@/components/data-table';
 import type {DataTableColumn} from '@/components/data-table';
 import InputError from '@/components/input-error';
@@ -52,6 +53,7 @@ export default function Index({
     invoices = [],
 }: PageProps) {
   const [createOpen, setCreateOpen] = useState(false);
+  const confirm = useConfirm();
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
@@ -255,8 +257,8 @@ export default function Index({
       });
   };
 
-  const deletePayment = (payment: any) => {
-      if (!confirm('Apakah Anda yakin ingin menghapus data pembayaran ini?')) {
+  const deletePayment = async (payment: any) => {
+      if (!(await confirm({ title: 'Hapus Pembayaran', description: 'Apakah Anda yakin ingin menghapus data pembayaran ini?', variant: 'destructive' }))) {
           return;
       }
 
@@ -300,8 +302,8 @@ export default function Index({
       });
   };
 
-  const cancelInvoice = (invoice: Invoice) => {
-      if (!confirm('Batalkan invoice ini?')) return;
+  const cancelInvoice = async (invoice: Invoice) => {
+      if (!(await confirm({ title: 'Batalkan Invoice', description: 'Batalkan invoice ini?', confirmText: 'Ya, batalkan', cancelText: 'Tidak', variant: 'destructive' }))) return;
 
       router.patch(
           `/invoices/${invoice.id}/cancel`,

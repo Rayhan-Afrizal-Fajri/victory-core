@@ -2,6 +2,7 @@ import { useForm, router } from '@inertiajs/react';
 import React, { useEffect, useState, useMemo } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle, Download, Trash2, XCircle } from 'lucide-react';
+import { useConfirm } from '@/components/confirm-dialog';
 import type { DefaultSizeBreakdown, JobTicket, Pesanan, ProductOption, Supplier } from '../../types';
 import SectionCard from '../SectionCard';
 import FormImageUpload from '@/components/ui/form-image';
@@ -35,6 +36,7 @@ const DesignAndSpecsTab: React.FC<{
     colors?: DefaultSizeBreakdown[];
     units?: DefaultSizeBreakdown[];
 }> = ({ jobTicket, products = [], suppliers = [], colors = [], units = [] }) => {
+const confirm = useConfirm();
     const can = useCan();
 
     // ==========================================
@@ -584,8 +586,8 @@ const DesignAndSpecsTab: React.FC<{
                             });
                             setMaterialSpecDialogOpen(true);
                         }}
-                        onDeleteMaterial={(spec) => {
-                            if (confirm(`Hapus material spec ${spec.material_name_snapshot}?`)) {
+                        onDeleteMaterial={async (spec) => {
+                            if (await confirm({ title: 'Hapus Material Spec', description: `Hapus material spec ${spec.material_name_snapshot}?`, variant: 'destructive' })) {
                                 router.delete(route('design-material-specs.destroy', spec.id), { preserveScroll: true, onSuccess: () => toast.success('Dihapus.') });
                             }
                         }}
@@ -601,8 +603,8 @@ const DesignAndSpecsTab: React.FC<{
                             });
                             setManufacturingSpecDialogOpen(true);
                         }}
-                        onDeleteManufacturing={(spec) => {
-                            if (confirm(`Hapus manufacturing spec ${spec.work_name_snapshot}?`)) {
+                        onDeleteManufacturing={async (spec) => {
+                            if (await confirm({ title: 'Hapus Manufacturing Spec', description: `Hapus manufacturing spec ${spec.work_name_snapshot}?`, variant: 'destructive' })) {
                                 router.delete(route('design-manufacturing-specs.destroy', spec.id), { preserveScroll: true, onSuccess: () => toast.success('Dihapus.') });
                             }
                         }}

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Plus, Pencil, Trash2, Save } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import type { DataTableColumn } from '@/components/data-table';
 import InputError from '@/components/input-error';
@@ -29,6 +30,7 @@ type Props = {
 
 export default function Index({ defaultSizeBreakdowns }: Props) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const confirm = useConfirm();
   const [editingItem, setEditingItem] = useState<DefaultSizeBreakdown | null>(null);
 
   // State untuk Drag & Drop
@@ -82,8 +84,8 @@ export default function Index({ defaultSizeBreakdowns }: Props) {
     });
   };
 
-  const handleDelete = (item: DefaultSizeBreakdown) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus "${item.label}"?`)) {
+  const handleDelete = async (item: DefaultSizeBreakdown) => {
+    if (!(await confirm({ title: 'Hapus Data', description: `Apakah Anda yakin ingin menghapus "${item.label}"?`, variant: 'destructive' }))) {
       return;
     }
 
