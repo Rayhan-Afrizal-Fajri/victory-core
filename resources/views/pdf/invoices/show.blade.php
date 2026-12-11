@@ -183,16 +183,16 @@
                         <td class="text-right" style="color: #111827;">No Invoice</td>
                         <td class="font-bold text-left">{{ $invoice->no_invoice }}</td>
                     </tr>
-                    @if(!empty($quotationNumber))
-                    <tr>
-                        <td class="text-right" style="color: #111827;">No. Penawaran</td>
-                        <td class="text-left">{{ $quotationNumber }}</td>
-                    </tr>
-                    @endif
                     @if(!empty($customerPoNumber))
                     <tr>
                         <td class="text-right" style="color: #111827;">No. PO</td>
                         <td class="text-left font-bold">{{ $customerPoNumber }}</td>
+                    </tr>
+                    @endif
+                    @if(!empty($quotationNumber))
+                    <tr>
+                        <td class="text-right" style="color: #111827;">No. Penawaran</td>
+                        <td class="text-left">{{ $quotationNumber }}</td>
                     </tr>
                     @endif
                     @if(!empty($suratJalanNumber))

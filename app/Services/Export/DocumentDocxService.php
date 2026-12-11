@@ -296,11 +296,11 @@ class DocumentDocxService
         $metaRows = [
             ['label' => 'No Invoice', 'value' => $invoice->no_invoice ?? '-', 'bold' => true],
         ];
-        if (! empty($quotationNumber)) {
-            $metaRows[] = ['label' => 'No. Penawaran', 'value' => $quotationNumber];
-        }
         if (! empty($customerPoNumber)) {
             $metaRows[] = ['label' => 'No. PO', 'value' => $customerPoNumber, 'bold' => true];
+        }
+        if (! empty($quotationNumber)) {
+            $metaRows[] = ['label' => 'No. Penawaran', 'value' => $quotationNumber];
         }
         if (! empty($suratJalanNumber)) {
             $metaRows[] = ['label' => 'No. Surat Jalan', 'value' => $suratJalanNumber];
@@ -359,8 +359,8 @@ class DocumentDocxService
         );
         $cCell->addText('Telp: ' . ($companyProfile?->phone ?? '081212228900'), ['size' => 9]);
         $cCell->addText('Email: ' . ($companyProfile?->email ?? 'marketing@victorylabs.id'), ['size' => 9]);
-        $cCell->addText('Rek: ' . ($companyProfile?->bank_type ?? 'BCA'), ['size' => 9]);
-        $cCell->addText('No Rek: ' . ($companyProfile?->account_number ?? '453.12.06660'), ['size' => 9]);
+        // $cCell->addText('Rek: ' . ($companyProfile?->bank_type ?? 'BCA'), ['size' => 9]);
+        // $cCell->addText('No Rek: ' . ($companyProfile?->account_number ?? '453.12.06660'), ['size' => 9]);
 
         $addrTable->addCell(Converter::cmToTwip(0.4)); // Spacer
 
@@ -433,11 +433,11 @@ class DocumentDocxService
         if (! empty($invoice->notes)) {
             $this->addMultilineText($pCell, 'Catatan Invoice: ' . $invoice->notes, ['size' => 9]);
         }
-        if (! empty($customerPoNumber)) {
-            $poRun = $pCell->addTextRun();
-            $poRun->addText('No. PO Customer: ', ['bold' => true, 'size' => 9]);
-            $poRun->addText($customerPoNumber, ['size' => 9]);
-        }
+        // if (! empty($customerPoNumber)) {
+        //     $poRun = $pCell->addTextRun();
+        //     $poRun->addText('No. PO Customer: ', ['bold' => true, 'size' => 9]);
+        //     $poRun->addText($customerPoNumber, ['size' => 9]);
+        // }
         $bankRun = $pCell->addTextRun();
         $bankRun->addText('Untuk pembayaran mohon untuk ditransfer ke ', ['size' => 9]);
         $bankRun->addText($companyProfile?->bank_type ?? 'BCA', ['bold' => true, 'size' => 9]);
