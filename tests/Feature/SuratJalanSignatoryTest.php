@@ -140,4 +140,24 @@ class SuratJalanSignatoryTest extends TestCase
         $this->assertNull($captured['data']['signatory']['signature_abs_path']);
         $this->assertNull($captured['data']['signatory']['stamp_abs_path']);
     }
+
+    public function test_pdf_view_shows_signer_name_and_title_with_victorylabs_fallback(): void
+    {
+        $p = $this->profile('P');
+        $sj = $this->suratJalan($p, $p, '0010');
+        $sj->load(['items', 'companyProfile', 'customer', 'jobTicket']);
+
+        $render = fn (array $signatory) => view('pdf.surat-jalan.show', [
+            'suratJalan' => $sj, 'companyProfile' => $p, 'signatory' => $signatory,
+        ])->render();
+        $base = ['signature_abs_path' => null, 'stamp_abs_path' => null];
+
+        $html = $render($base + ['signer_name' => 'Nama Uji', 'signer_title' => 'Jabatan Uji']);
+        $this->assertStringContainsString('Nama Uji', $html);
+        $this->assertStringContainsString('Jabatan Uji', $html);
+        $this->assertStringNotContainsString('VictoryLabs', $html);
+
+        $html = $render($base + ['signer_name' => null, 'signer_title' => null]);
+        $this->assertStringContainsString('VictoryLabs', $html);
+    }
 }

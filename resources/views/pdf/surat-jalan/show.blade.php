@@ -310,7 +310,12 @@
                         <img src="{{ $signature }}" alt="" style="max-width: 140px; max-height: 52px; object-fit: contain; vertical-align: middle; position: relative; z-index: 2;">
                     @endif
                 </div>
-                <p style="margin-top: 0; font-weight: bold; color: #0b5394;">VictoryLabs</p>
+                @if($signerName)
+                    <p style="font-weight: bold; text-decoration: underline; margin-bottom: 2px;">{{ $signerName }}</p>
+                    <p style="margin-top: 0; color: #111827;">{{ $signerTitle ?: ' ' }}</p>
+                @else
+                    <p style="margin-top: 0; font-weight: bold; color: #0b5394;">VictoryLabs</p>
+                @endif
             </td>
         </tr>
     </table>

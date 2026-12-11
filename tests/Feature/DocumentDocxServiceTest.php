@@ -467,6 +467,128 @@ class DocumentDocxServiceTest extends TestCase
             @unlink($sjDocx);
         }
     }
+    /**
+     * @return array{0: Invoice, 1: Quotation, 2: SuratJalan}
+     */
+    private function makeDocsForStampTest(): array
+    {
+        $invoice = Invoice::create([
+            'job_ticket_id' => $this->jobTicket->id, 'no_invoice' => 'STAMP/2026/10/0001', 'kategori_invoice' => 'production',
+            'total_tagihan' => 100, 'delivery_cost' => 0, 'status_tagihan' => 'unpaid',
+            'tgl_jatuh_tempo' => now()->addDays(30)->toDateString(), 'created_by' => $this->user->id,
+        ]);
+        $invoice->load(['jobTicket.customer', 'jobTicket.companyProfile', 'items']);
+
+        $quotation = Quotation::create([
+            'job_ticket_id' => $this->jobTicket->id, 'customer_id' => $this->customer->id,
+            'company_profile_id' => $this->companyProfile->id, 'quotation_number' => 'QUO/2026/10/0098',
+            'status' => 'approved', 'subtotal' => 100, 'tax' => 0, 'delivery_cost' => 0, 'grand_total' => 100,
+            'created_by' => $this->user->id,
+        ]);
+        $quotation->load(['jobTicket.customer', 'jobTicket.companyProfile', 'customer', 'companyProfile', 'items']);
+
+        $suratJalan = SuratJalan::create([
+            'job_ticket_id' => $this->jobTicket->id, 'company_profile_id' => $this->companyProfile->id,
+            'customer_id' => $this->customer->id, 'surat_jalan_number' => 'SJ/2026/10/0098',
+            'delivery_date' => now()->toDateString(), 'customer_name_snapshot' => 'Budi', 'created_by' => $this->user->id,
+        ]);
+        SuratJalanItem::create(['surat_jalan_id' => $suratJalan->id, 'product_name' => 'Kaos', 'quantity' => 1]);
+        $suratJalan->load(['items', 'companyProfile', 'customer', 'jobTicket']);
+
+        return [$invoice, $quotation, $suratJalan];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function docxMedia(string $path): array
+    {
+        $zip = new ZipArchive();
+        $zip->open($path);
+        $images = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            if (str_starts_with((string) $zip->getNameIndex($i), 'word/media/')) {
+                $images[] = $zip->getFromIndex($i);
+            }
+        }
+        $zip->close();
+
+        return $images;
+    }
+
+    public function test_docx_renders_stamp_only_when_available_and_surat_jalan_uses_signer_with_fallback(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $sig = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        $stamp = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $this->assertNotSame($sig, $stamp);
+        $disk->put('document-settings/signatures/ttd.png', $sig);
+        $disk->put('document-settings/stamps/cap.png', $stamp);
+        $setting = \App\Models\CompanyDocumentSetting::create([
+            'signature_path' => 'document-settings/signatures/ttd.png',
+            'stamp_path' => 'document-settings/stamps/cap.png',
+        ]);
+
+        [$invoice, $quotation, $suratJalan] = $this->makeDocsForStampTest();
+        $service = app(DocumentDocxService::class);
+        $generate = fn () => [
+            'invoice' => $service->generateInvoiceDocx($invoice),
+            'quotation' => $service->generateQuotationDocx($quotation),
+            'sj' => $service->generateSuratJalanDocx($suratJalan),
+        ];
+
+        // 1) Dengan cap, tanpa nama penandatangan: cap + TTD masuk, SJ fallback VictoryLabs.
+        $files = $generate();
+        try {
+            foreach ($files as $key => $file) {
+                $media = $this->docxMedia($file);
+                $this->assertContains($stamp, $media, "Cap harus masuk DOCX {$key}.");
+                $this->assertContains($sig, $media, "TTD harus tetap masuk DOCX {$key}.");
+            }
+            $this->assertStringContainsString('VictoryLabs', $this->assertDocxArchiveIsWellFormed($files['sj']));
+        } finally {
+            array_map('unlink', $files);
+        }
+
+        // 2) Dengan nama + jabatan: SJ memakai penandatangan, bukan VictoryLabs.
+        $setting->update(['signer_name' => 'Nama SJ Uji', 'signer_title' => 'Jabatan SJ Uji']);
+        $files = $generate();
+        try {
+            $xml = $this->assertDocxArchiveIsWellFormed($files['sj']);
+            $this->assertStringContainsString('Nama SJ Uji', $xml);
+            $this->assertStringContainsString('Jabatan SJ Uji', $xml);
+            $this->assertStringNotContainsString('VictoryLabs', $xml);
+        } finally {
+            array_map('unlink', $files);
+        }
+
+        // 3) hide_stamp: tidak ada gambar cap, TTD tetap.
+        \App\Models\CompanyDocumentSetting::create(['company_profile_id' => $this->companyProfile->id, 'hide_stamp' => true]);
+        $files = $generate();
+        try {
+            foreach ($files as $key => $file) {
+                $media = $this->docxMedia($file);
+                $this->assertNotContains($stamp, $media, "Cap tidak boleh masuk DOCX {$key}.");
+                $this->assertContains($sig, $media);
+            }
+        } finally {
+            array_map('unlink', $files);
+        }
+
+        // 4) Tanpa cap sama sekali (stamp_path kosong): tidak ada cap.
+        \App\Models\CompanyDocumentSetting::where('company_profile_id', $this->companyProfile->id)->delete();
+        $setting->update(['stamp_path' => null]);
+        $files = $generate();
+        try {
+            foreach ($files as $key => $file) {
+                $this->assertNotContains($stamp, $this->docxMedia($file), "Cap tidak boleh ada di DOCX {$key}.");
+            }
+        } finally {
+            array_map('unlink', $files);
+        }
+    }
+
     private function assertDocxArchiveIsWellFormed(string $filePath): string
     {
         $this->assertFileExists($filePath);
