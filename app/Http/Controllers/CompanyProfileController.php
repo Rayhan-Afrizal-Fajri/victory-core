@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCompanyProfileRequest;
 use App\Http\Requests\UpdateCompanyProfileRequest;
+use App\Models\CompanyDocumentSetting;
 use App\Models\CompanyProfile;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class CompanyProfileController extends Controller
@@ -26,8 +26,6 @@ class CompanyProfileController extends Controller
                 'account_name' => $profile->account_name,
                 'address' => $profile->address,
                 'swift_code' => $profile->swift_code,
-                'stamp' => $profile->stamp,
-                'stamp_url' => $profile->stamp_url,
             ]);
 
         return Inertia::render('admin/master/company-profiles/Index', [
@@ -37,34 +35,29 @@ class CompanyProfileController extends Controller
 
     public function store(StoreCompanyProfileRequest $request)
     {
-        $validated = $request->validated();
-        if ($request->hasFile('stamp')) {
-            $validated['stamp'] = $request->file('stamp')->store('stamps', 'public');
-        }
-
-        CompanyProfile::create($validated);
+        CompanyProfile::create($request->validated());
 
         return back();
     }
 
     public function update(UpdateCompanyProfileRequest $request, CompanyProfile $companyProfile)
     {
-        $validated = $request->validated();
-        if ($request->hasFile('stamp')) {
-            if ($companyProfile->stamp && Storage::disk('public')->exists($companyProfile->stamp)) {
-                Storage::disk('public')->delete($companyProfile->stamp);
-            }
-            $validated['stamp'] = $request->file('stamp')->store('stamps', 'public');
-        }
-
-        $companyProfile->update($validated);
+        $companyProfile->update($request->validated());
 
         return back();
     }
 
     public function destroy(CompanyProfile $companyProfile)
     {
+        $paths = $companyProfile->documentSetting
+            ? [$companyProfile->documentSetting->signature_path, $companyProfile->documentSetting->stamp_path]
+            : [];
+
         $companyProfile->delete();
+
+        foreach (array_unique(array_filter($paths)) as $path) {
+            CompanyDocumentSetting::deleteFileIfUnreferenced($path);
+        }
 
         return back();
     }

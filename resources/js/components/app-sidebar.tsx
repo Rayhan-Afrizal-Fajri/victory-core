@@ -125,6 +125,10 @@ export function AppSidebar() {
             label: 'Company Profiles',
             href: '/company-profiles',
         }] : []),
+        ...(can('companies.view') ? [{
+            label: 'Pengaturan Dokumen',
+            href: '/document-settings',
+        }] : []),
         ...(can('sizes.view') ? [{
             label: 'Size Breakdowns',
             href: sizeBreakdowns.index(),

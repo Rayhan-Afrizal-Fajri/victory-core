@@ -37,7 +37,7 @@ export function FormDialog({
                     </Button>
                 </DialogTrigger>
             )}
-            <DialogContent className="md:max-w-4xl max-w-xl overflow-y-auto max-h-screen">
+            <DialogContent className="md:max-w-4xl max-w-xl">
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     {description && (

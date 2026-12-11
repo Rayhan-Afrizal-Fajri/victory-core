@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Pesanan;
-use App\Models\User;
 use App\Services\InvoiceService;
 use App\Support\DocumentFilename;
 use App\Support\ProductionInvoiceDocumentAmounts;
 use App\Services\Export\DocumentDocxService;
+use App\Services\Documents\DocumentSignatory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -674,10 +674,6 @@ class InvoiceController extends Controller
         $fullSubtotal = (float) ($approvedQuotation?->subtotal ?? max(0, (float) $invoice->total_tagihan - $fullTax - (float) $invoice->delivery_cost));
         $documentSubtotal = $fullSubtotal;
 
-        $owner = User::whereHas('roles', function ($query) {
-            $query->where('name', 'Owner');
-        })->first();
-
         $quotationNumber = $approvedQuotation?->quotation_number
             ?: $invoice->jobTicket?->quotations?->first()?->quotation_number;
 
@@ -695,14 +691,7 @@ class InvoiceController extends Controller
         }
         $suratJalanNumber = $suratJalan?->surat_jalan_number;
 
-        $stampPath = $companyProfile?->stamp ? storage_path('app/public/' . $companyProfile->stamp) : null;
-        $stamp = ($stampPath && file_exists($stampPath)) ? $stampPath : null;
-        if (! $stamp) {
-            $availableStamps = glob(storage_path('app/public/stamps/*.png'));
-            if (! empty($availableStamps)) {
-                $stamp = $availableStamps[0];
-            }
-        }
+        $signatory = DocumentSignatory::forCompany($companyProfile);
 
         $pdf = Pdf::loadView('pdf.invoices.show', [
             'invoice' => $invoice,
@@ -725,12 +714,11 @@ class InvoiceController extends Controller
             'documentTotalLabel' => $documentType === 'dp'
                 ? "Tagihan DP ({$dpLabelPct}%)"
                 : ($documentType === 'settlement' ? "Tagihan Pelunasan ({$settlementLabelPct}%)" : ($documentType === 'full' ? 'Total Tagihan (100%)' : 'Total Amount')),
-            'owner' => $owner,
+            'signatory' => $signatory,
             'quotationNumber' => $quotationNumber,
             'customerPoNumber' => $customerPoNumber,
             'suratJalanNumber' => $suratJalanNumber,
             'invoiceNotes' => $invoice->notes,
-            'stamp' => $stamp,
         ])->setPaper('a4', 'portrait');
 
         return $pdf->stream(DocumentFilename::make(

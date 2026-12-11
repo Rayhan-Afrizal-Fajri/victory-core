@@ -374,6 +374,99 @@ class DocumentDocxServiceTest extends TestCase
         $this->assertStringNotContainsString('()', $invoiceHtml);
     }
 
+    public function test_documents_use_document_settings_for_signer_signature_and_stamp(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        // File nyasar di folder lama tidak boleh dipakai.
+        $disk->put('signatures/stray.png', 'x');
+        $disk->put('stamps/stray.png', 'x');
+
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        $disk->put('document-settings/signatures/ttd.png', $png);
+        $disk->put('document-settings/stamps/cap.png', $png);
+        \App\Models\CompanyDocumentSetting::create([
+            'signer_name' => 'Nama Penandatangan Uji',
+            'signer_title' => 'Direktur Uji',
+            'signature_path' => 'document-settings/signatures/ttd.png',
+            'stamp_path' => 'document-settings/stamps/cap.png',
+        ]);
+
+        $suratJalan = SuratJalan::create([
+            'job_ticket_id' => $this->jobTicket->id,
+            'company_profile_id' => $this->companyProfile->id,
+            'customer_id' => $this->customer->id,
+            'surat_jalan_number' => 'SJ/2026/10/0099',
+            'delivery_date' => now()->toDateString(),
+            'customer_name_snapshot' => 'Budi',
+            'created_by' => $this->user->id,
+        ]);
+        SuratJalanItem::create(['surat_jalan_id' => $suratJalan->id, 'product_name' => 'Kaos', 'quantity' => 1]);
+        $suratJalan->load(['items', 'companyProfile', 'customer', 'jobTicket']);
+
+        $quotation = Quotation::create([
+            'job_ticket_id' => $this->jobTicket->id,
+            'customer_id' => $this->customer->id,
+            'company_profile_id' => $this->companyProfile->id,
+            'quotation_number' => 'QUO/2026/10/0099',
+            'status' => 'approved',
+            'subtotal' => 100,
+            'tax' => 0,
+            'delivery_cost' => 0,
+            'grand_total' => 100,
+            'created_by' => $this->user->id,
+        ]);
+        $quotation->load(['jobTicket.customer', 'jobTicket.companyProfile', 'customer', 'companyProfile', 'items']);
+
+        $signatory = \App\Services\Documents\DocumentSignatory::forCompany($this->companyProfile);
+
+        $quotationHtml = view('pdf.quotations.show', [
+            'quotation' => $quotation,
+            'jobTicket' => $this->jobTicket,
+            'customer' => $this->customer,
+            'companyProfile' => $this->companyProfile,
+            'customerName' => 'Budi',
+            'customerCompany' => null,
+            'customerPhone' => null,
+            'customerAddress' => null,
+            'signatory' => $signatory,
+        ])->render();
+        $this->assertStringContainsString('Nama Penandatangan Uji', $quotationHtml);
+        $this->assertStringContainsString('Direktur Uji', $quotationHtml);
+        $this->assertStringContainsString($signatory['signature_abs_path'], $quotationHtml);
+        $this->assertStringContainsString($signatory['stamp_abs_path'], $quotationHtml);
+        $this->assertStringNotContainsString('stray.png', $quotationHtml);
+
+        // Render PDF sungguhan (dompdf) untuk memastikan gambar & CSS tidak merusak output.
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.surat-jalan.show', [
+            'suratJalan' => $suratJalan,
+            'companyProfile' => $this->companyProfile,
+            'signatory' => $signatory,
+        ])->setPaper('a4', 'portrait')->output();
+        $this->assertStringStartsWith('%PDF', $pdf);
+
+        $docxService = app(DocumentDocxService::class);
+        $quotationDocx = $docxService->generateQuotationDocx($quotation);
+        $sjDocx = $docxService->generateSuratJalanDocx($suratJalan);
+        try {
+            $this->assertStringContainsString('Nama Penandatangan Uji', $this->assertDocxArchiveIsWellFormed($quotationDocx));
+            $this->assertStringContainsString('Direktur Uji', $this->assertDocxArchiveIsWellFormed($quotationDocx));
+            $zip = new ZipArchive();
+            $zip->open($sjDocx);
+            $images = [];
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                if (str_starts_with((string) $zip->getNameIndex($i), 'word/media/')) {
+                    $images[] = $zip->getFromIndex($i);
+                }
+            }
+            $zip->close();
+            $this->assertContains($png, $images, 'TTD dari pengaturan dokumen harus masuk DOCX.');
+            $this->assertNotContains('x', $images, 'File acak di folder signatures tidak boleh dipakai.');
+        } finally {
+            @unlink($quotationDocx);
+            @unlink($sjDocx);
+        }
+    }
     private function assertDocxArchiveIsWellFormed(string $filePath): string
     {
         $this->assertFileExists($filePath);
