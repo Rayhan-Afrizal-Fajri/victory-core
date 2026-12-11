@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import type { DataTableColumn } from '@/components/data-table';
 import InputError from '@/components/input-error';
@@ -22,6 +23,7 @@ type Props = {
 
 export default function Index({ companyProfiles }: Props) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const confirm = useConfirm();
   const [editingProfile, setEditingProfile] = useState<CompanyProfile | null>(null);
 
   const profileForm = useForm({
@@ -99,8 +101,8 @@ export default function Index({ companyProfiles }: Props) {
     });
   };
 
-  const handleDeleteProfile = (profile: CompanyProfile) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus company profile "${profile.company_name}"?`)) {
+  const handleDeleteProfile = async (profile: CompanyProfile) => {
+    if (!(await confirm({ title: 'Hapus Company Profile', description: `Apakah Anda yakin ingin menghapus company profile "${profile.company_name}"?`, variant: 'destructive' }))) {
       return;
     }
 

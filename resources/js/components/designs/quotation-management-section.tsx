@@ -3,6 +3,7 @@ import { router, useForm } from '@inertiajs/react';
 import { AlertCircle, Edit, FileDown, FilePlus2, Link2, Printer, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { useConfirm, usePrompt } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import type { DataTableColumn } from '@/components/data-table';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +31,8 @@ const statusClass: Record<string, string> = {
 
 function QuotationManagementSection({ job, quotations }: Props) {
     const can = useCan();
+    const confirm = useConfirm();
+    const prompt = usePrompt();
     const [createOpen, setCreateOpen] = useState(false);
     const [editingQuotation, setEditingQuotation] = useState<any | null>(null);
     const [attachOpen, setAttachOpen] = useState(false);
@@ -115,8 +118,8 @@ function QuotationManagementSection({ job, quotations }: Props) {
         });
     };
 
-    const deleteQuotation = (quotation: any) => {
-        if (!window.confirm(`Hapus quotation ${quotation.quotation_number}?`)) return;
+    const deleteQuotation = async (quotation: any) => {
+        if (!(await confirm({ title: 'Hapus Quotation', description: `Hapus quotation ${quotation.quotation_number}?`, variant: 'destructive' }))) return;
         router.delete(`/quotations/${quotation.id}`, {
             preserveScroll: true,
             onSuccess: () => toast.success('Quotation berhasil dihapus.'),
@@ -138,8 +141,16 @@ function QuotationManagementSection({ job, quotations }: Props) {
         });
     };
 
-    const undoApproval = (quotation: any) => {
-        const reason = window.prompt('Alasan membatalkan approval quotation (minimal 5 karakter):');
+    const undoApproval = async (quotation: any) => {
+        const reason = await prompt({
+            title: 'Batalkan Approval Quotation',
+            description: 'Alasan membatalkan approval quotation (minimal 5 karakter).',
+            label: 'Alasan',
+            minLength: 5,
+            confirmText: 'Batalkan Approval',
+            variant: 'destructive',
+        });
+
         if (!reason || reason.trim().length < 5) return;
 
         router.patch(`/quotations/${quotation.id}/undo-approve`, { reason }, {

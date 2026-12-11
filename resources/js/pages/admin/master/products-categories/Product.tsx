@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Pencil, Trash2, Eye, Loader2, AlertTriangle } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import type { DataTableColumn } from '@/components/data-table';
 import InputError from '@/components/input-error';
@@ -37,6 +38,7 @@ type Props = {
 
 export default function Product({ products, categories, importConflicts = [] }: Props) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const confirm = useConfirm();
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [isConflictDialogOpen, setIsConflictDialogOpen] = useState(false);
@@ -158,8 +160,8 @@ export default function Product({ products, categories, importConflicts = [] }: 
     });
   };
 
-  const handleDeleteProduct = (product: Product) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus produk "${product.name}"?`)) {
+  const handleDeleteProduct = async (product: Product) => {
+    if (!(await confirm({ title: 'Hapus Produk', description: `Apakah Anda yakin ingin menghapus produk "${product.name}"?`, variant: 'destructive' }))) {
       return;
     }
 

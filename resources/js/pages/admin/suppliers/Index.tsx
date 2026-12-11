@@ -3,6 +3,7 @@ import { Plus, Eye, Pencil, Trash2 } from 'lucide-react';
 import type { ReactNode} from 'react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable  } from '@/components/data-table';
 import type {DataTableColumn} from '@/components/data-table';
 import InputError from '@/components/input-error';
@@ -42,6 +43,7 @@ type Props = {
 export default function Index({ suppliers }: Props) {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState<SupplierRow | null>(null);
+  const confirm = useConfirm();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<SupplierRow | null>(null);
 
@@ -118,8 +120,8 @@ export default function Index({ suppliers }: Props) {
     });
   }
 
-  const handleDeleteSupplier = (supplier: SupplierRow) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus supplier "${supplier.name}"?`)) {
+  const handleDeleteSupplier = async (supplier: SupplierRow) => {
+    if (!(await confirm({ title: 'Hapus Supplier', description: `Apakah Anda yakin ingin menghapus supplier "${supplier.name}"?`, variant: 'destructive' }))) {
       return;
     }
 

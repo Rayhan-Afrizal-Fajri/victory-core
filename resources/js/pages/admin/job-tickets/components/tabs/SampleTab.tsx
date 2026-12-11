@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { toast } from 'sonner';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import type { JobTicket, Pesanan } from '../../types';
 import WorkflowGate from '../WorkflowGate';
 
@@ -14,6 +15,7 @@ import SampleDeliveryCard from '@/components/sample/sample-delivery-card';
 import { CheckCircle2 } from 'lucide-react'; // Pastikan ikon ini di-import
 
 const SampleTab: React.FC<{ job: JobTicket }> = ({ job }) => {
+const confirm = useConfirm();
     const [activeOrderIndex, setActiveOrderIndex] = useState<number>(0);
     
     // Pastikan aman dengan default object/array
@@ -66,9 +68,9 @@ const SampleTab: React.FC<{ job: JobTicket }> = ({ job }) => {
         });
     };
 
-    const cancelDelivery = () => {
+    const cancelDelivery = async () => {
         if (!sample) return;
-        if (confirm('Yakin ingin membatalkan pengiriman ini?')) {
+        if (await confirm({ title: 'Batalkan Pengiriman', description: 'Yakin ingin membatalkan pengiriman ini?', confirmText: 'Ya, batalkan', cancelText: 'Tidak', variant: 'destructive' })) {
             router.delete(`/samples/${sample.id}/delivery`, {
                 preserveScroll: true,
                 onSuccess: () => toast.success('Pengiriman dibatalkan.'),
@@ -99,8 +101,8 @@ const SampleTab: React.FC<{ job: JobTicket }> = ({ job }) => {
     // Boleh menghapus foto selama sample belum disetujui (approved) atau dikirim
     const canDeleteMedia = Boolean(sample && sample.status !== 'approved' && sample.status !== 'delivered');
 
-    const deleteMedia = (mediaId: number) => {
-        if (confirm('Yakin ingin menghapus foto ini?')) {
+    const deleteMedia = async (mediaId: number) => {
+        if (await confirm({ title: 'Hapus Foto', description: 'Yakin ingin menghapus foto ini?', variant: 'destructive' })) {
             router.delete(`/samples/${mediaId}/media`, {
                 preserveScroll: true,
                 onSuccess: () => toast.success('Foto sample berhasil dihapus.'),

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { toast } from 'sonner';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import type { JobTicket, Pesanan, Supplier } from '../../types';
 import WorkflowGate from '../WorkflowGate';
 
@@ -15,6 +16,7 @@ import EditPoDialog from '@/components/purchasings/edit-po-dialog';
 import { getProductionReceivedQty, getProgressPercentage, getRequiredQty, getSampleReceivedQty } from '@/components/purchasings/purchasing-utils';
 
 const PurchasingTab: React.FC<{ job: JobTicket, suppliers: Supplier[] }> = ({ job, suppliers }) => {
+const confirm = useConfirm();
 
     const [activeOrderIndex, setActiveOrderIndex] = useState<number>(0);
     const activerOrder: Pesanan | undefined = job?.orders?.[activeOrderIndex];
@@ -215,8 +217,8 @@ const PurchasingTab: React.FC<{ job: JobTicket, suppliers: Supplier[] }> = ({ jo
         });
     }
 
-    const deletePurchasing = (purchasing: any) => {
-        if (!confirm('Hapus material purchasing ini?')) return;
+    const deletePurchasing = async (purchasing: any) => {
+        if (!(await confirm({ title: 'Hapus Material Purchasing', description: 'Hapus material purchasing ini?', variant: 'destructive' }))) return;
 
         router.delete(`/purchasings/${purchasing.id}`, {
             preserveScroll: true,
@@ -296,8 +298,8 @@ const PurchasingTab: React.FC<{ job: JobTicket, suppliers: Supplier[] }> = ({ jo
         });
     };
 
-    const deleteReceiving = (receiving: any) => {
-        if (!confirm('Hapus riwayat receiving ini?')) return;
+    const deleteReceiving = async (receiving: any) => {
+        if (!(await confirm({ title: 'Hapus Receiving', description: 'Hapus riwayat receiving ini?', variant: 'destructive' }))) return;
 
         router.delete(`/material-receivings/${receiving.id}`, {
             preserveScroll: true,

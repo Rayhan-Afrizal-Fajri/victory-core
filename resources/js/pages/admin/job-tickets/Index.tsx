@@ -2,6 +2,7 @@ import { Head, Link, router } from "@inertiajs/react";
 import { ArrowUpRight, Edit, Trash2, Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
+import { useConfirm } from '@/components/confirm-dialog';
 import ProgressBar from "@/components/dashboard/progress-bar";
 import { DataTable } from '@/components/data-table';
 import type { DataTableColumn } from '@/components/data-table';
@@ -55,6 +56,7 @@ const statusBadge = (status: string) => {
 
 export default function Index({ orders }: { orders: JobTicketData[] }) {
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const confirm = useConfirm();
   const [salesFilter, setSalesFilter] = useState<string>('all');
 
   const salesOptions = useMemo(() => {
@@ -96,10 +98,12 @@ export default function Index({ orders }: { orders: JobTicketData[] }) {
     });
   }, [orders, statusFilter, salesFilter]);
 
-  const deleteJobTicket = (ticket: JobTicketData) => {
-    const confirmed = window.confirm(
-      `Hapus Purchase Order ${ticket.no_job_ticket} beserta seluruh pesanan di dalamnya? Data yang dihapus tidak dapat dikembalikan.`
-    );
+  const deleteJobTicket = async (ticket: JobTicketData) => {
+    const confirmed = await confirm({
+      title: 'Hapus Purchase Order',
+      description: `Hapus Purchase Order ${ticket.no_job_ticket} beserta seluruh pesanan di dalamnya? Data yang dihapus tidak dapat dikembalikan.`,
+      variant: 'destructive',
+    });
 
     if (!confirmed) return;
 

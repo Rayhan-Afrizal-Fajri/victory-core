@@ -1,5 +1,6 @@
 import { ReactNode, useState, useMemo, FormEventHandler } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
+import { useConfirm } from '@/components/confirm-dialog';
 import AppLayout from '@/layouts/app-layout';
 import ProductLayout from './layout';
 import { Button } from '@/components/ui/button';
@@ -63,6 +64,7 @@ interface Props {
 
 export default function Categories({ categories, bahanMaterials, aksesorisMaterials, manufacturingWorks }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const confirm = useConfirm();
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const [materialFilter, setMaterialFilter] = useState<string>('all');
@@ -139,8 +141,8 @@ export default function Categories({ categories, bahanMaterials, aksesorisMateri
     setIsOpen(true);
   };
 
-  const handleDelete = (id: number) => {
-    if (confirm('Apakah kamu yakin ingin menghapus kategori ini?')) {
+  const handleDelete = async (id: number) => {
+    if (await confirm({ title: 'Hapus Kategori', description: 'Apakah kamu yakin ingin menghapus kategori ini?', variant: 'destructive' })) {
       router.delete(CategoryDestroy(id).url, {
             preserveScroll: true,
           });

@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import { DataTable } from '@/components/data-table';
 import type { DataTableColumn } from '@/components/data-table';
 import InputError from '@/components/input-error';
@@ -32,6 +33,7 @@ type Props = {
 
 export default function Index({ materials, suppliers, colors, units }: Props) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const confirm = useConfirm();
   const [editingMaterial, setEditingMaterial] = useState<Material | null>(null);
 
   // Inisialisasi semua field secara eksplisit
@@ -160,8 +162,8 @@ export default function Index({ materials, suppliers, colors, units }: Props) {
     });
   };
 
-  const handleDeleteMaterial = (material: Material) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus material "${material.name}"?`)) {
+  const handleDeleteMaterial = async (material: Material) => {
+    if (!(await confirm({ title: 'Hapus Material', description: `Apakah Anda yakin ingin menghapus material "${material.name}"?`, variant: 'destructive' }))) {
       return;
     }
     router.delete(destroy(material.id).url, {

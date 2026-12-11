@@ -3,6 +3,7 @@ import { useForm, router } from "@inertiajs/react";
 import { toast } from "sonner";
 import EmptyState from "./empty-state";
 import { ImageIcon, Trash2, Upload } from "lucide-react";
+import { useConfirm } from '@/components/confirm-dialog';
 import FormImageUpload from "../ui/form-image";
 import { Button } from "../ui/button";
 import { SampleMedia } from "@/pages/admin/job-tickets/types";
@@ -18,6 +19,7 @@ const SampleGalleryCard = ({
     canDeleteMedia?: boolean;
     onDeleteMedia?: (mediaId: number) => void;
 }) => {
+    const confirm = useConfirm();
     const uploadMediaForm = useForm({
         photos: [] as File[],
     });
@@ -35,12 +37,12 @@ const SampleGalleryCard = ({
         });
     };
 
-    const handleDelete = (mediaId: number) => {
+    const handleDelete = async (mediaId: number) => {
         // Prioritaskan function dari parent (jika ada), jika tidak gunakan router Inertia langsung
         if (onDeleteMedia) {
             onDeleteMedia(mediaId);
         } else {
-            if (confirm('Yakin ingin menghapus foto ini?')) {
+            if (await confirm({ title: 'Hapus Foto', description: 'Yakin ingin menghapus foto ini?', variant: 'destructive' })) {
                 router.delete(`/samples/${mediaId}/media`, {
                     preserveScroll: true,
                     onSuccess: () => toast.success('Foto sample berhasil dihapus.'),

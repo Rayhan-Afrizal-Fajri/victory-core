@@ -2,6 +2,7 @@ import { useForm, router } from '@inertiajs/react';
 import { Plus, Pencil, Trash2, GripVertical } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ interface Props {
 
 export default function ProductManufacturingSection({ productId, manufacturingWorks, suppliers, workOptions, availableWorks, units }: Props) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const confirm = useConfirm();
   const [isCustomUnit, setIsCustomUnit] = useState(false);
   const [editingWork, setEditingWork] = useState<any | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<string>('');
@@ -170,8 +172,8 @@ export default function ProductManufacturingSection({ productId, manufacturingWo
     setIsDialogOpen(true);
   };
 
-  const handleDelete = (work: any) => {
-    if (!confirm('Hapus work ini?')) return;
+  const handleDelete = async (work: any) => {
+    if (!(await confirm({ title: 'Hapus Work', description: 'Hapus work ini?', variant: 'destructive' }))) return;
     router.delete(route('product-manufacturing-works.destroy', work.id), {
       onSuccess: () => toast.success('Work berhasil dihapus'),
     });
