@@ -40,7 +40,7 @@ const PurchasingFormDialog = ({
 }) => {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-2xl overflow-y-auto max-h-screen">
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>
                         {mode === 'edit' ? 'Edit Material Purchasing' : 'Tambah Material Purchasing'}

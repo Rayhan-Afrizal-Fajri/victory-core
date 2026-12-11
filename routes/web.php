@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\CompanyProfileController;
+use App\Http\Controllers\DocumentSettingsController;
 use App\Http\Controllers\ManufacturingWorkController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\Admin\ProductCategoryController;
@@ -99,6 +100,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Company Profile Master
     Route::resource('company-profiles', CompanyProfileController::class);
+
+    // Document Settings (TTD, penandatangan, cap): global + override per company profile
+    Route::get('document-settings', [DocumentSettingsController::class, 'index'])->name('document-settings.index');
+    Route::put('document-settings/global', [DocumentSettingsController::class, 'updateGlobal'])->name('document-settings.global.update');
+    Route::put('document-settings/{companyProfile}', [DocumentSettingsController::class, 'update'])->name('document-settings.update');
 
     // Default Size Breakdown Master
     Route::resource('size-breakdowns', DefaultSizeBreakdownController::class);

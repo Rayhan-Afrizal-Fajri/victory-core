@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\JobTicket;
 use App\Models\ProductionRun;
 use App\Models\SuratJalan;
-use App\Models\User;
 use App\Services\Delivery\SuratJalanService;
 use App\Services\Export\DocumentDocxService;
+use App\Services\Documents\DocumentSignatory;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -186,14 +186,13 @@ class SuratJalanController extends Controller
      */
     private function generatePdfResponse(SuratJalan $suratJalan, bool $forceDownload = false)
     {
-        $owner = User::whereHas('roles', function ($query) {
-            $query->where('name', 'Owner');
-        })->first() ?? User::first();
+        $companyProfile = $suratJalan->companyProfile ?: $suratJalan->jobTicket?->companyProfile;
+        $signatory = DocumentSignatory::forCompany($companyProfile);
 
         $pdf = Pdf::loadView('pdf.surat-jalan.show', [
             'suratJalan' => $suratJalan,
-            'companyProfile' => $suratJalan->companyProfile,
-            'owner' => $owner,
+            'companyProfile' => $companyProfile,
+            'signatory' => $signatory,
         ])->setPaper('a4', 'portrait');
 
         $cleanNumber = str_replace('/', '_', $suratJalan->surat_jalan_number);

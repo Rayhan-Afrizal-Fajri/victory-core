@@ -7,7 +7,7 @@ use App\Models\Invoice;
 use App\Models\Pesanan;
 use App\Models\Quotation;
 use App\Models\SuratJalan;
-use App\Models\User;
+use App\Services\Documents\DocumentSignatory;
 use App\Support\ProductionInvoiceDocumentAmounts;
 use Carbon\Carbon;
 use PhpOffice\PhpWord\Element\AbstractContainer;
@@ -75,6 +75,31 @@ class DocumentDocxService
         }
 
         $container->addImage($path, $style);
+    }
+
+    /**
+     * Render signature + stamp images side by side in one centered line (PhpWord has no overlay support).
+     * Without any image, keep a blank gap for a wet signature.
+     */
+    private function addSignatureImages(AbstractContainer $cell, ?string $sigPath, ?string $stampPath): void
+    {
+        if (! $sigPath && ! $stampPath) {
+            $cell->addTextBreak(2);
+
+            return;
+        }
+
+        $run = $cell->addTextRun(['alignment' => Jc::CENTER]);
+        if ($sigPath) {
+            $this->addProportionalImage($run, $sigPath, $stampPath ? 100 : 110, 48);
+        }
+        if ($stampPath) {
+            if ($sigPath) {
+                $run->addText(' ', ['size' => 9]);
+            }
+            // Stamp height about 2.3cm (65pt), width follows the aspect ratio.
+            $this->addProportionalImage($run, $stampPath, 90, 65);
+        }
     }
 
     /**
@@ -239,23 +264,6 @@ class DocumentDocxService
         }
     }
 
-    private function resolveOwner(): ?User
-    {
-        return User::whereHas('roles', fn ($q) => $q->where('name', 'Owner'))->first();
-    }
-
-    private function resolveSignaturePath(?User $owner): ?string
-    {
-        $sigPath = $owner?->signature ? storage_path('app/public/' . $owner->signature) : null;
-        if ($sigPath && file_exists($sigPath)) {
-            return $sigPath;
-        }
-
-        $available = glob(storage_path('app/public/signatures/*.png'));
-
-        return ! empty($available) ? $available[0] : null;
-    }
-
     /**
      * Create an Invoice docx document
      */
@@ -359,8 +367,8 @@ class DocumentDocxService
         );
         $cCell->addText('Telp: ' . ($companyProfile?->phone ?? '081212228900'), ['size' => 9]);
         $cCell->addText('Email: ' . ($companyProfile?->email ?? 'marketing@victorylabs.id'), ['size' => 9]);
-        $cCell->addText('Rek: ' . ($companyProfile?->bank_type ?? 'BCA'), ['size' => 9]);
-        $cCell->addText('No Rek: ' . ($companyProfile?->account_number ?? '453.12.06660'), ['size' => 9]);
+        // $cCell->addText('Rek: ' . ($companyProfile?->bank_type ?? 'BCA'), ['size' => 9]);
+        // $cCell->addText('No Rek: ' . ($companyProfile?->account_number ?? '453.12.06660'), ['size' => 9]);
 
         $addrTable->addCell(Converter::cmToTwip(0.4)); // Spacer
 
@@ -433,11 +441,11 @@ class DocumentDocxService
         if (! empty($invoice->notes)) {
             $this->addMultilineText($pCell, 'Catatan Invoice: ' . $invoice->notes, ['size' => 9]);
         }
-        if (! empty($customerPoNumber)) {
-            $poRun = $pCell->addTextRun();
-            $poRun->addText('No. PO Customer: ', ['bold' => true, 'size' => 9]);
-            $poRun->addText($customerPoNumber, ['size' => 9]);
-        }
+        // if (! empty($customerPoNumber)) {
+        //     $poRun = $pCell->addTextRun();
+        //     $poRun->addText('No. PO Customer: ', ['bold' => true, 'size' => 9]);
+        //     $poRun->addText($customerPoNumber, ['size' => 9]);
+        // }
         $bankRun = $pCell->addTextRun();
         $bankRun->addText('Untuk pembayaran mohon untuk ditransfer ke ', ['size' => 9]);
         $bankRun->addText($companyProfile?->bank_type ?? 'BCA', ['bold' => true, 'size' => 9]);
@@ -535,19 +543,15 @@ class DocumentDocxService
         // Signature Section
         $sigTable = $section->addTable(['width' => 100 * 50, 'unit' => 'pct', 'alignment' => JcTable::CENTER]);
         $sigTable->addRow();
-        $sigTable->addCell(Converter::cmToTwip(11)); // Spacer
-        $sigCell = $sigTable->addCell(Converter::cmToTwip(6.4));
+        $sigTable->addCell(Converter::cmToTwip(10)); // Spacer
+        $sigCell = $sigTable->addCell(Converter::cmToTwip(7.4));
         $sigCell->addText('Dengan Hormat,', ['size' => 9], ['alignment' => Jc::CENTER]);
 
-        $owner = $this->resolveOwner();
-        $sigPath = $this->resolveSignaturePath($owner);
-        if ($sigPath) {
-            $this->addProportionalImage($sigCell, $sigPath, 110, 48, ['alignment' => Jc::CENTER]);
-        } else {
-            $sigCell->addTextBreak(2);
-        }
-        $sigCell->addText($owner?->name ?? 'Direktur', ['bold' => true, 'underline' => 'single', 'size' => 10], ['alignment' => Jc::CENTER, 'spaceAfter' => 10]);
-        $sigCell->addText('Direktur', ['size' => 9], ['alignment' => Jc::CENTER]);
+        $signatory = DocumentSignatory::forCompany($companyProfile);
+        $sigPath = $signatory['signature_abs_path'];
+        $this->addSignatureImages($sigCell, $sigPath, $signatory['stamp_abs_path'] ?? null);
+        $sigCell->addText($signatory['signer_name'] ?? ' ', ['bold' => true, 'underline' => 'single', 'size' => 10], ['alignment' => Jc::CENTER, 'spaceAfter' => 10]);
+        $sigCell->addText($signatory['signer_title'] ?? ' ', ['size' => 9], ['alignment' => Jc::CENTER]);
 
         $tempFile = tempnam(sys_get_temp_dir(), 'inv_docx_');
         $objWriter = IOFactory::createWriter($phpWord, 'Word2007');
@@ -716,19 +720,15 @@ class DocumentDocxService
         // Signature
         $sigTable = $section->addTable(['width' => 100 * 50, 'unit' => 'pct', 'alignment' => JcTable::CENTER]);
         $sigTable->addRow();
-        $sigTable->addCell(Converter::cmToTwip(11));
-        $sigCell = $sigTable->addCell(Converter::cmToTwip(6.4));
+        $sigTable->addCell(Converter::cmToTwip(10));
+        $sigCell = $sigTable->addCell(Converter::cmToTwip(7.4));
         $sigCell->addText('Dengan Hormat,', ['size' => 9], ['alignment' => Jc::CENTER]);
 
-        $owner = $this->resolveOwner();
-        $sigPath = $this->resolveSignaturePath($owner);
-        if ($sigPath) {
-            $this->addProportionalImage($sigCell, $sigPath, 110, 48, ['alignment' => Jc::CENTER]);
-        } else {
-            $sigCell->addTextBreak(2);
-        }
-        $sigCell->addText($owner?->name ?? 'Direktur', ['bold' => true, 'underline' => 'single', 'size' => 10], ['alignment' => Jc::CENTER, 'spaceAfter' => 10]);
-        $sigCell->addText('Direktur', ['size' => 9], ['alignment' => Jc::CENTER]);
+        $signatory = DocumentSignatory::forCompany($companyProfile);
+        $sigPath = $signatory['signature_abs_path'];
+        $this->addSignatureImages($sigCell, $sigPath, $signatory['stamp_abs_path'] ?? null);
+        $sigCell->addText($signatory['signer_name'] ?? ' ', ['bold' => true, 'underline' => 'single', 'size' => 10], ['alignment' => Jc::CENTER, 'spaceAfter' => 10]);
+        $sigCell->addText($signatory['signer_title'] ?? ' ', ['size' => 9], ['alignment' => Jc::CENTER]);
 
         $tempFile = tempnam(sys_get_temp_dir(), 'quo_docx_');
         $objWriter = IOFactory::createWriter($phpWord, 'Word2007');
@@ -906,14 +906,19 @@ class DocumentDocxService
 
         $pengirimCell = $sigTable->addCell(Converter::cmToTwip(8.7));
         $pengirimCell->addText('Dengan Hormat,', ['size' => 9], ['alignment' => Jc::CENTER]);
-        $owner = $this->resolveOwner();
-        $sigPath = $this->resolveSignaturePath($owner);
-        if ($sigPath) {
-            $this->addProportionalImage($pengirimCell, $sigPath, 110, 48, ['alignment' => Jc::CENTER]);
+        $signatory = DocumentSignatory::forCompany($companyProfile);
+        $sigPath = $signatory['signature_abs_path'];
+        $this->addSignatureImages($pengirimCell, $sigPath, $signatory['stamp_abs_path'] ?? null);
+        $signerName = trim((string) ($signatory['signer_name'] ?? ''));
+        if ($signerName !== '') {
+            $pengirimCell->addText($signerName, ['bold' => true, 'underline' => 'single', 'size' => 10], ['alignment' => Jc::CENTER, 'spaceAfter' => 10]);
+            $signerTitle = trim((string) ($signatory['signer_title'] ?? ''));
+            if ($signerTitle !== '') {
+                $pengirimCell->addText($signerTitle, ['size' => 9], ['alignment' => Jc::CENTER]);
+            }
         } else {
-            $pengirimCell->addTextBreak(2);
+            $pengirimCell->addText('VictoryLabs', ['bold' => true, 'size' => 10, 'color' => '0B5394'], ['alignment' => Jc::CENTER]);
         }
-        $pengirimCell->addText('VictoryLabs', ['bold' => true, 'size' => 10, 'color' => '0B5394'], ['alignment' => Jc::CENTER]);
 
         $tempFile = tempnam(sys_get_temp_dir(), 'sj_docx_');
         $objWriter = IOFactory::createWriter($phpWord, 'Word2007');

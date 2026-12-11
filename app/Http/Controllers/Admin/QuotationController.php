@@ -20,6 +20,7 @@ use App\Services\PurchasingService;
 use App\Services\QuotationDraftService;
 use App\Support\DocumentFilename;
 use App\Services\Export\DocumentDocxService;
+use App\Services\Documents\DocumentSignatory;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -938,9 +939,7 @@ class QuotationController extends Controller
         $customer = $jobTicket?->customer ?: $quotation->customer;
         $companyProfile = $quotation->companyProfile ?: $jobTicket?->companyProfile;
 
-        $owner = User::whereHas('roles', function ($query) {
-            $query->where('name', 'Owner');
-        })->first();
+        $signatory = DocumentSignatory::forCompany($companyProfile);
 
         return Pdf::loadView('pdf.quotations.show', [
             'quotation' => $quotation,
@@ -951,7 +950,7 @@ class QuotationController extends Controller
             'customerCompany' => $jobTicket?->customer_perusahaan_snapshot ?: $quotation->customer_company_snapshot ?: $customer?->nama_perusahaan,
             'customerPhone' => $quotation->customer_phone_snapshot ?: $customer?->no_hp,
             'customerAddress' => $quotation->customer_address_snapshot ?: $customer?->alamat_detail,
-            'owner' => $owner,
+            'signatory' => $signatory,
         ])->setPaper('a4', 'portrait');
     }
 

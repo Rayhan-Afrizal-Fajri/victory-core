@@ -61,7 +61,7 @@ const EditPoDialog = ({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-3xl max-h-screen overflow-y-auto">
+            <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
                     <DialogTitle>Edit PO Item</DialogTitle>
                     <DialogDescription>
