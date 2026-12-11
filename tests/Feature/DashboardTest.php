@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
@@ -19,6 +21,13 @@ class DashboardTest extends TestCase
     public function test_authenticated_users_can_visit_the_dashboard()
     {
         $user = User::factory()->create();
+
+        // DashboardController membaca role pertama user, jadi user harus punya role.
+        $permission = Permission::firstOrCreate(['name' => 'dashboard.admin', 'guard_name' => 'web']);
+        $role = Role::firstOrCreate(['name' => 'Owner', 'guard_name' => 'web']);
+        $role->givePermissionTo($permission);
+        $user->assignRole($role);
+
         $this->actingAs($user);
 
         $response = $this->get(route('dashboard'));

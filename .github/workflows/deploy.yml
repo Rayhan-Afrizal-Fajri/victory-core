@@ -1,0 +1,206 @@
+name: deploy
+
+# push ke `dev`        -> deploy ke domains/victorylabs.id/public_html/dev
+# push ke `production` -> deploy ke domains/victorylabs.id/public_html/core
+# Dokumentasi: .docs/deploy-ci.md
+
+on:
+  push:
+    branches:
+      - dev
+      - production
+  workflow_dispatch:
+    inputs:
+      force_composer:
+        description: 'Paksa composer install di server (walau composer.lock tidak berubah)'
+        type: boolean
+        default: false
+      force_migrate:
+        description: 'Paksa artisan migrate --force di server (walau tidak ada migration baru)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Satu deploy per branch pada satu waktu; deploy berikutnya antre, tidak membatalkan yang berjalan.
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      # Build setelah composer + .env siap: plugin wayfinder memanggil `php artisan`.
+      # VITE_* ikut tertanam saat build (nilai di .env server TIDAK berpengaruh). Default dari .env.example;
+      # untuk menimpa, buat Repository variable bernama <VITE_NAME>_<BRANCH>, mis. VITE_REVERB_HOST_PRODUCTION
+      # atau VITE_REVERB_HOST_DEV (lihat .docs/deploy-ci.md).
+      - name: Build assets
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          BRANCH_UPPER="$(tr '[:lower:]' '[:upper:]' <<< "$REF_NAME")"
+          for name in VITE_APP_NAME VITE_REVERB_APP_KEY VITE_REVERB_HOST VITE_REVERB_PORT VITE_REVERB_SCHEME; do
+            val="$(jq -r --arg k "${name}_${BRANCH_UPPER}" '.[$k] // empty' <<< "$VARS_JSON")"
+            if [ -n "$val" ]; then
+              export "$name=$val"
+              echo "override $name dari variable ${name}_${BRANCH_UPPER}"
+            fi
+          done
+          npm run build
+
+      - name: Verify build output
+        run: test -f public/build/manifest.json
+
+      - name: Tests
+        run: ./vendor/bin/phpunit
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-build
+          path: public/build
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: test
+    # Hanya branch dev/production (bukan tag/ref lain yang kebetulan bernama sama).
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/production'
+    # Environment bernama sama dengan branch (`dev` / `production`): secrets SSH ada di Environment secrets.
+    environment: ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BRANCH: ${{ github.ref_name }}
+      SHA: ${{ github.sha }}
+      PHP_BIN: ${{ vars.PHP_BIN || '/opt/alt/php84/usr/bin/php' }}
+      FORCE_COMPOSER: ${{ github.event_name == 'workflow_dispatch' && inputs.force_composer || false }}
+      FORCE_MIGRATE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_migrate || false }}
+    steps:
+      # Hanya untuk mengambil script remote.
+      - name: Checkout deploy script
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: public-build
+          path: public/build
+
+      - name: Resolve deploy target
+        run: |
+          case "$BRANCH" in
+            production) deploy_path='domains/victorylabs.id/public_html/core' ;;
+            dev)        deploy_path='domains/victorylabs.id/public_html/dev' ;;
+            *)
+              echo "::error::Branch '$BRANCH' tidak punya target deploy (hanya dev dan production)."
+              exit 1
+              ;;
+          esac
+          echo "DEPLOY_PATH=$deploy_path" >> "$GITHUB_ENV"
+          echo "Deploy $BRANCH -> $deploy_path"
+
+      - name: Configure SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          for v in SSH_HOST SSH_PORT SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Secret $v belum diisi."
+              exit 1
+            fi
+          done
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<SSHCONF
+          Host deploy
+            HostName $SSH_HOST
+            Port $SSH_PORT
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+          SSHCONF
+          chmod 600 ~/.ssh/config
+
+      # 0) Cek cepat sebelum upload apa pun: koneksi SSH (host key terverifikasi), rsync di server, dan folder target.
+      - name: Check server prerequisites
+        run: |
+          ssh deploy "command -v rsync >/dev/null 2>&1 || { echo 'rsync tidak terpasang di server (dibutuhkan untuk upload aset)' >&2; exit 1; }; [ -d '$DEPLOY_PATH/.git' ] || { echo 'folder $DEPLOY_PATH bukan git clone' >&2; exit 1; }"
+
+      # 1) Upload ADITIF (tanpa --delete, tanpa manifest) ke public/build dan build/ (root project).
+      #    File hash baru sudah ada sebelum kode diganti; manifest lama tetap valid, sehingga kode lama
+      #    tidak kehilangan aset dan build/ tidak pernah menunjuk file yang hilang.
+      #    Manifest dikecualikan juga agar file tracked (transisi pertama) tidak berubah sebelum git pull.
+      - name: Upload assets - additive (rsync)
+        run: |
+          for dest in public/build build; do
+            rsync -rlt --chmod=D755,F644 --human-readable \
+              --exclude=/manifest.json --exclude=/fonts-manifest.json \
+              -e ssh public/build/ "deploy:$DEPLOY_PATH/$dest/"
+          done
+
+      # 2) Deploy tepat commit yang lolos test (ff-only ke $SHA), maintenance + composer (bersyarat).
+      - name: Remote - pull & composer
+        run: |
+          ssh deploy "PHP_BIN='$PHP_BIN' bash -s -- pre '$DEPLOY_PATH' '$BRANCH' '$SHA' '$FORCE_COMPOSER' '$FORCE_MIGRATE'" \
+            < .github/scripts/remote-deploy.sh
+
+      # 3) Final: manifest baru + hapus file lama (--delete-after) di public/build.
+      - name: Upload assets - final (rsync)
+        run: |
+          rsync -rlt --chmod=D755,F644 --delete-after --human-readable --stats \
+            -e ssh public/build/ "deploy:$DEPLOY_PATH/public/build/"
+
+      # 4) public/build -> build/ (rsync --delete-after), migrate (bersyarat), optimize:clear, artisan up.
+      - name: Remote - finalize
+        run: |
+          ssh deploy "PHP_BIN='$PHP_BIN' bash -s -- post '$DEPLOY_PATH' '$BRANCH' '$SHA'" \
+            < .github/scripts/remote-deploy.sh
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

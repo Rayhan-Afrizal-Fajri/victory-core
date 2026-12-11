@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -45,16 +44,20 @@ return new class extends Migration
         });
     }
 
-    private function hasForeignIndex(string $table, string $constraintName): bool
+    /**
+     * Driver-agnostic check (MySQL, SQLite, ...). Matches by constraint name;
+     * on drivers that do not expose FK names (SQLite) it falls back to columns.
+     */
+    private function hasForeignIndex(string $table, string $constraintName, array $columns = ['job_ticket_id']): bool
     {
-        $result = DB::select("
-            SELECT CONSTRAINT_NAME 
-            FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE 
-            WHERE TABLE_SCHEMA = DATABASE() 
-              AND TABLE_NAME = ? 
-              AND CONSTRAINT_NAME = ?
-        ", [$table, $constraintName]);
+        foreach (Schema::getForeignKeys($table) as $foreignKey) {
+            $name = $foreignKey['name'] ?? null;
 
-        return !empty($result);
+            if ($name !== null ? $name === $constraintName : $foreignKey['columns'] === $columns) {
+                return true;
+            }
+        }
+
+        return false;
     }
 };

@@ -20,6 +20,7 @@ class DesignExportTest extends TestCase
         $jobTicket = JobTicket::create([
             'no_job_ticket' => 'JT-001',
             'date' => now()->toDateString(),
+            'deadline' => now()->addDays(14)->toDateString(),
             'status' => 'Design',
             'created_by' => $user->id,
         ]);
@@ -44,6 +45,7 @@ class DesignExportTest extends TestCase
 
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');
-        $response->assertDownload();
+        // PDF di-stream inline (bukan attachment); cukup pastikan nama file-nya benar.
+        $this->assertStringContainsString(sprintf('design-%s.pdf', $pesanan->id), (string) $response->headers->get('content-disposition'));
     }
 }

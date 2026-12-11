@@ -60,7 +60,7 @@ class DocumentFilenameTest extends TestCase
         );
 
         $this->assertSame(
-            'INV-2026-10-001 - PT Victory Maju - Kemeja Tactical Drill - Invoicen.pdf',
+            'INV-2026-10-001 - PT Victory Maju - Kemeja Tactical Drill - Invoice.pdf',
             $filename
         );
     }

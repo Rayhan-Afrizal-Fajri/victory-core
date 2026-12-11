@@ -7,6 +7,12 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Backfill memakai UPDATE ... JOIN dan CONCAT_WS (khusus MySQL/MariaDB).
+        // SQLite (test, :memory:) selalu mulai dari tabel kosong, jadi tidak ada data untuk di-backfill.
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
+
         DB::table('quotations as q')
             ->join('job_tickets as jt', 'jt.id', '=', 'q.job_ticket_id')
             ->leftJoin('customers as c', 'c.id', '=', 'jt.customer_id')
